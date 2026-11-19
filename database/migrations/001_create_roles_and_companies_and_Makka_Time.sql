@@ -19,4 +19,7 @@ VALUES
     ('ADMIN', 1),
     ('COMPANY_MANAGER', 2),
     ('BRANCH_MANAGER', 3),
-    ('ACCOUNTANT', 4);
+    ('ACCOUNTANT', 4);    
+
+ALTER DATABASE postgres
+SET timezone TO 'Asia/Riyadh';            
