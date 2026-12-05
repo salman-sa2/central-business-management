@@ -11,4 +11,11 @@ public class AppDbContext : DbContext
     }
 
     public DbSet<Company> Companies => Set<Company>();
+    public DbSet<BusinessUnit> BusinessUnits => Set<BusinessUnit>();
+    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Branch> Branches => Set<Branch>();
+    public DbSet<FinancialRecord> FinancialRecords => Set<FinancialRecord>();
+
+
 }

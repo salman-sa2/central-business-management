@@ -34,25 +34,53 @@ public class CompaniesController : ControllerBase
     }
 
     [HttpGet("/api/companies/{id:long}")]
-public async Task<IActionResult> GetById(
-    [FromRoute] long id,
-    [FromServices] IWebHostEnvironment environment,
-    CancellationToken cancellationToken)
-{
-    if (!environment.IsDevelopment())
+    public async Task<IActionResult> GetById(
+        [FromRoute] long id,
+        [FromServices] IWebHostEnvironment environment,
+        CancellationToken cancellationToken)
     {
-        return NotFound();
+        if (!environment.IsDevelopment())
+        {
+            return NotFound();
+        }
+
+        var company = await _db.Companies
+            .AsNoTracking()
+            .SingleOrDefaultAsync(item => item.CompanyId == id, cancellationToken);
+
+        if (company is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(company);
     }
 
-    var company = await _db.Companies
-        .AsNoTracking()
-        .SingleOrDefaultAsync(item => item.CompanyId == id, cancellationToken);
-
-    if (company is null)
+    [HttpGet("/api/companies/{id:long}/business-units")]
+    public async Task<IActionResult> GetBusinessUnits(
+        [FromRoute] long id,
+        [FromServices] IWebHostEnvironment environment,
+        CancellationToken cancellationToken)
     {
-        return NotFound();
-    }
+        if (!environment.IsDevelopment())
+        {
+            return NotFound();
+        }
 
-    return Ok(company);
-}
+        var companyExists = await _db.Companies
+            .AnyAsync(company => company.CompanyId == id, cancellationToken);
+
+        if (!companyExists)
+        {
+            return NotFound();
+        }
+
+        var businessUnits = await _db.BusinessUnits
+            .AsNoTracking()
+            .Where(unit => unit.CompanyId == id)
+            .OrderBy(unit => unit.BusinessUnitId)
+            .ToListAsync(cancellationToken);
+
+        return Ok(businessUnits);
+    }
 }
