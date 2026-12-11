@@ -5,8 +5,19 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 
 
+// نحدد أوامر تجهيز الحسابات قبل تمرير الوسائط إلى إعدادات التطبيق.
 var seedAccountant = args is ["seed-izmir-accountant"];
-var builder = WebApplication.CreateBuilder(seedAccountant ? Array.Empty<string>() : args);
+var seedAdmin = args is ["seed-demo-admin"];
+var seedCompanyManager = args is ["seed-nova-company-manager"];
+
+if (seedCompanyManager)
+{
+    // نستهلك اسم الأمر قبل تمرير الوسائط إلى إعدادات التطبيق.
+    args = Array.Empty<string>();
+}
+
+var builder = WebApplication.CreateBuilder(
+    seedAccountant || seedAdmin || seedCompanyManager ? Array.Empty<string>() : args);
 
 // Add services to the container.
 
@@ -37,6 +48,19 @@ builder.Services
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
+
+if (seedAdmin)
+{
+    await DemoAdminSeeder.RunAsync(app);
+    return;
+}
+
+if (seedCompanyManager)
+{
+    // نشغّل إنشاء الحساب ثم ننهي الأمر.
+    await DemoCompanyManagerSeeder.RunAsync(app);
+    return;
+}
 
 if (seedAccountant)
 {
