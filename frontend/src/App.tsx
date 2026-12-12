@@ -4,6 +4,7 @@ import {
     recordLabels, signIn, signOut,
     type Account, type Branch, type FinancialRecord, type RecordType,
 } from "./api";
+import { CompaniesPage } from "./CompaniesPage";
 
 const amountFormatter = new Intl.NumberFormat("tr-TR", {
     minimumFractionDigits: 2,
@@ -286,5 +287,13 @@ export default function App() {
     if (checking) return <p className="shell">Oturum kontrol ediliyor…</p>;
     if (!account) return <Login onSuccess={setAccount} notice={notice} />;
 
+    // بعد التأكد من الجلسة نختار الشاشة حسب الدور الذي أعاده الباك إند.
+    if (account.role === "ADMIN" || account.role === "COMPANY_MANAGER") {
+    return (
+        <CompaniesPage account={account} onSessionEnd={endSession} />
+    );
+    }
+
+    // حسابات الفروع تدخل إلى شاشة السجلات المالية.
     return <Ledger account={account} onSessionEnd={endSession} />;
 }

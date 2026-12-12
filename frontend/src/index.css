@@ -95,3 +95,75 @@ th { text-align: start; background: #edf2fa; }
 @media (max-width: 780px) {
     .layout { grid-template-columns: 1fr; }
 }
+
+/* نحصر التنسيق داخل صفحة الشركات حتى نستخدمها بجانب شاشات التطبيق الحالية. */
+.companies-page {
+  width: min(68rem, calc(100% - 2rem));
+  margin: 2rem auto;
+}
+
+.companies-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+/* الشاشة الواسعة تعرض الأقسام جنبًا إلى جنب.
+   إذا ضاقت المساحة تنتقل الأعمدة إلى صفوف تلقائيًا. */
+.companies-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+  align-items: start;
+}
+
+.companies-card {
+  padding: 1rem;
+  border: 1px solid #d9e0e8;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #172536;
+}
+
+.companies-card fieldset {
+  display: grid;
+  gap: 0.75rem;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.companies-card label {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.companies-card :is(input, textarea, select) {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.55rem;
+  font: inherit;
+  color: #172536;
+  background: #fff;
+  border: 1px solid #aebbc9;
+  border-radius: 0.35rem;
+}
+
+.companies-page button {
+  padding: 0.55rem 0.8rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.companies-page button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.companies-page [role="alert"] {
+  color: #a32020;
+}

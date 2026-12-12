@@ -103,3 +103,74 @@ export function getRecords(branchId: number, signal?: AbortSignal) {
 export function createRecord(branchId: number, input: RecordInput) {
     return readJson<FinancialRecord>(recordsPath(branchId), postJson(input));
 }
+
+// شكل بيانات الشركة اللي ترجع من ASP.NET Core.
+// نعرّف هنا الحقول التي تحتاجها الصفحة للعرض والتعديل.
+export type Company = {
+  companyId: number;
+  name: string;
+  description: string | null;
+};
+
+// كل نشاط مرتبط بشركة. معرّف النشاط يُستخدم أيضًا كمفتاح عند عرضه في React.
+export type BusinessUnit = {
+  businessUnitId: number;
+  companyId: number;
+  name: string;
+  sector: string | null;
+  description: string | null;
+};
+
+// هذه الحقول تُرسل في جسم طلب إنشاء الشركة أو تعديلها.
+export type CompanyInput = {
+  name: string;
+  description: string | null;
+};
+
+// النشاط يحتاج نفس حقلَي الاسم والوصف، ومعهما القطاع.
+export type BusinessUnitInput = CompanyInput & {
+  sector: string;
+};
+
+export function getCompanies(signal: AbortSignal) {
+  // الباك إند يحدد الشركات المتاحة حسب الحساب المسجّل.
+  // signal يسمح للصفحة بإلغاء القراءة إذا غادرها المستخدم.
+  return readJson<Company[]>("/api/companies", { signal });
+}
+
+export function getBusinessUnits(companyId: number, signal: AbortSignal) {
+  // رقم الشركة المختارة يحدد الأنشطة التي نطلبها.
+  return readJson<BusinessUnit[]>(
+    `/api/companies/${companyId}/business-units`,
+    { signal },
+  );
+}
+
+export function saveCompany(input: CompanyInput, companyId?: number) {
+  // وجود رقم الشركة يعني تعديل سجل موجود باستخدام PUT.
+  // عند إضافة شركة جديدة نرسل POST إلى مسار الشركات.
+  const editing = companyId !== undefined;
+  const path = editing ? `/api/companies/${companyId}` : "/api/companies";
+
+  return readJson<Company>(path, {
+    method: editing ? "PUT" : "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export function createBusinessUnit(
+  companyId: number,
+  input: BusinessUnitInput,
+) {
+  // رقم الشركة يأتي في الرابط. الباك إند يفحص صلاحية الحساب
+  // على هذه الشركة قبل حفظ النشاط وإرجاع السجل الجديد.
+  return readJson<BusinessUnit>(
+    `/api/companies/${companyId}/business-units`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+  );
+}
