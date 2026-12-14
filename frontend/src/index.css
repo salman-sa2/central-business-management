@@ -167,3 +167,15 @@ th { text-align: start; background: #edf2fa; }
 .companies-page [role="alert"] {
   color: #a32020;
 }
+
+/* تنسيق مربع اختيار حالة الفرع */
+.companies-card .branch-active-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* يأخذ مربع الاختيار حجمه الطبيعي داخل النموذج. */
+.companies-card .branch-active-field input {
+  width: auto;
+}

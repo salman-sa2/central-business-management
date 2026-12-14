@@ -174,3 +174,75 @@ export function createBusinessUnit(
     },
   );
 }
+
+// ==========================================
+// أنواع بيانات الفروع
+// ==========================================
+
+// شكل سجل الفرع الذي يعيده الخادم للواجهة.
+export type ManagedBranch = {
+  branchId: number;
+  businessUnitId: number;
+  name: string;
+  city: string | null;
+  address: string | null;
+  isActive: boolean;
+};
+
+// الحقول التي يرسلها نموذج الفرع عند الحفظ.
+export type ManagedBranchInput = {
+  name: string;
+  city: string | null;
+  address: string | null;
+  isActive: boolean;
+};
+
+// ==========================================
+// بناء مسار الفروع التابعة لنشاط
+// ==========================================
+
+function branchCollectionPath(companyId: number, businessUnitId: number) {
+  // نجمع رقم الشركة ورقم النشاط لبناء المسار المشترك للقراءة والإضافة.
+  return `/api/companies/${companyId}/business-units/${businessUnitId}/branches`;
+}
+
+// ==========================================
+// جلب قائمة الفروع
+// ==========================================
+
+export function getManagedBranches(
+  companyId: number,
+  businessUnitId: number,
+  signal: AbortSignal,
+) {
+  // نمرر إشارة الإلغاء حتى يقدر القسم يوقف القراءة عند تغيير النشاط.
+  return readJson<ManagedBranch[]>(
+    branchCollectionPath(companyId, businessUnitId),
+    { signal },
+  );
+}
+
+// ==========================================
+// إرسال بيانات الفرع للحفظ
+// ==========================================
+
+export function saveManagedBranch(
+  companyId: number,
+  businessUnitId: number,
+  input: ManagedBranchInput,
+  branchId?: number,
+) {
+  const collectionPath = branchCollectionPath(companyId, businessUnitId);
+  const editing = branchId !== undefined;
+
+  // عند التعديل نضيف رقم الفرع في نهاية المسار.
+  // عند الإنشاء نرسل البيانات إلى مجموعة فروع النشاط نفسه.
+  return readJson<ManagedBranch>(
+    editing ? `${collectionPath}/${branchId}` : collectionPath,
+    {
+      method: editing ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+  );
+}

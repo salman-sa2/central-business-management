@@ -80,52 +80,247 @@ public sealed class CompaniesController(AppDbContext db) : ControllerBase
     }
 
     [HttpPost("{id:long}/business-units")]
-public async Task<IActionResult> CreateBusinessUnit(
-    long id,
-    [FromBody] CreateBusinessUnitRequest request,
-    CancellationToken cancellationToken)
-{
-    // نستخدم نفس فحص الصلاحية الموجود في طلب عرض الأنشطة.
-    var (_, error) = await CheckAccessAsync(cancellationToken, companyId: id);
-    if (error is not null)
+    public async Task<IActionResult> CreateBusinessUnit(
+        long id,
+        [FromBody] CreateBusinessUnitRequest request,
+        CancellationToken cancellationToken)
     {
-        return error;
+        // نستخدم نفس فحص الصلاحية الموجود في طلب عرض الأنشطة.
+        var (_, error) = await CheckAccessAsync(cancellationToken, companyId: id);
+        if (error is not null)
+        {
+            return error;
+        }
+
+        // نتأكد أن الشركة الموجودة في الرابط موجودة في قاعدة البيانات.
+        var companyExists = await db.Companies.AnyAsync(
+            company => company.CompanyId == id,
+            cancellationToken);
+
+        if (!companyExists)
+        {
+            return NotFound();
+        }
+
+        // الاسم لازم يحتوي على نص بعد إزالة المسافات.
+        var name = request.Name?.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return BadRequest(new { message = "Business unit name is required." });
+        }
+
+        var now = DateTime.UtcNow;
+        var unit = new BusinessUnit
+        {
+            CompanyId = id, // نربط النشاط بالشركة اللي فحصنا صلاحيتها.
+            Name = name,
+            Sector = request.Sector?.Trim() ?? string.Empty,
+            Description = request.Description?.Trim(),
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        // نحفظ النشاط ثم نرسل السجل الناتج بحالة 201 Created.
+        db.BusinessUnits.Add(unit);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return StatusCode(StatusCodes.Status201Created, unit);
     }
 
-    // نتأكد أن الشركة الموجودة في الرابط موجودة في قاعدة البيانات.
-    var companyExists = await db.Companies.AnyAsync(
-        company => company.CompanyId == id,
-        cancellationToken);
+    // ==========================================
+    // عرض فروع النشاط التجاري
+    // ==========================================
 
-    if (!companyExists)
+    [HttpGet("{id:long}/business-units/{businessUnitId:long}/branches")]
+    public async Task<IActionResult> GetBusinessUnitBranches(
+        long id,
+        long businessUnitId,
+        CancellationToken cancellationToken)
     {
-        return NotFound();
+        var accessError = await CheckBusinessUnitAccessAsync(
+            id, businessUnitId, cancellationToken);
+
+        if (accessError is not null)
+        {
+            return accessError;
+        }
+
+        // نقرأ فروع النشاط المطلوب فقط.
+        // نرتبها بالاسم ثم بالرقم حتى يبقى ترتيب الأسماء المتطابقة ثابتًا.
+        var branches = await db.Branches
+            .AsNoTracking()
+            .Where(branch => branch.BusinessUnitId == businessUnitId)
+            .OrderBy(branch => branch.Name)
+            .ThenBy(branch => branch.BranchId)
+            .ToListAsync(cancellationToken);
+
+        return Ok(branches);
     }
 
-    // الاسم لازم يحتوي على نص بعد إزالة المسافات.
-    var name = request.Name?.Trim();
-    if (string.IsNullOrWhiteSpace(name))
+    // ==========================================
+    // إضافة فرع إلى النشاط التجاري
+    // ==========================================
+
+    [HttpPost("{id:long}/business-units/{businessUnitId:long}/branches")]
+    public async Task<IActionResult> CreateBusinessUnitBranch(
+        long id,
+        long businessUnitId,
+        [FromBody] SaveBusinessUnitBranchRequest request,
+        CancellationToken cancellationToken)
     {
-        return BadRequest(new { message = "Business unit name is required." });
+        var accessError = await CheckBusinessUnitAccessAsync(
+            id, businessUnitId, cancellationToken);
+
+        if (accessError is not null)
+        {
+            return accessError;
+        }
+
+        // نربط الفرع بالنشاط الذي تحققنا منه.
+        // نحدد حالته الافتراضية وتاريخ الإنشاء، ثم نطبق بيانات النموذج.
+        var branch = new Branch
+        {
+            BusinessUnitId = businessUnitId,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        ApplyBranchDetails(branch, request);
+        db.Branches.Add(branch);
+
+        var saveError = await SaveBranchChangesAsync(cancellationToken);
+        if (saveError is not null)
+        {
+            return saveError;
+        }
+
+        // بعد الحفظ يحتوي السجل على رقم الفرع المنشأ في قاعدة البيانات.
+        // نعيد السجل للواجهة حتى تضيفه مباشرة إلى القائمة.
+        return StatusCode(StatusCodes.Status201Created, branch);
     }
 
-    var now = DateTime.UtcNow;
-    var unit = new BusinessUnit
+    // ==========================================
+    // تعديل بيانات فرع موجود
+    // ==========================================
+
+    [HttpPut("{id:long}/business-units/{businessUnitId:long}/branches/{branchId:long}")]
+    public async Task<IActionResult> UpdateBusinessUnitBranch(
+        long id,
+        long businessUnitId,
+        long branchId,
+        [FromBody] SaveBusinessUnitBranchRequest request,
+        CancellationToken cancellationToken)
     {
-        CompanyId = id, // نربط النشاط بالشركة اللي فحصنا صلاحيتها.
-        Name = name,
-        Sector = request.Sector?.Trim() ?? string.Empty,
-        Description = request.Description?.Trim(),
-        CreatedAt = now,
-        UpdatedAt = now
-    };
+        var accessError = await CheckBusinessUnitAccessAsync(
+            id, businessUnitId, cancellationToken);
 
-    // نحفظ النشاط ثم نرسل السجل الناتج بحالة 201 Created.
-    db.BusinessUnits.Add(unit);
-    await db.SaveChangesAsync(cancellationToken);
+        if (accessError is not null)
+        {
+            return accessError;
+        }
 
-    return StatusCode(StatusCodes.Status201Created, unit);
-}
+        // نبحث عن الفرع داخل النشاط المحدد.
+        // يتتبع سياق البيانات هذا السجل حتى يحفظ التغييرات التي نطبقها عليه.
+        var branch = await db.Branches.SingleOrDefaultAsync(
+            branch => branch.BranchId == branchId
+                && branch.BusinessUnitId == businessUnitId,
+            cancellationToken);
+
+        if (branch is null)
+        {
+            return NotFound(new { message = "Şube bulunamadı." });
+        }
+
+        ApplyBranchDetails(branch, request);
+
+        var saveError = await SaveBranchChangesAsync(cancellationToken);
+        if (saveError is not null)
+        {
+            return saveError;
+        }
+
+        return Ok(branch);
+    }
+
+    // ==========================================
+    // التحقق من صلاحية الوصول إلى النشاط
+    // ==========================================
+
+    private async Task<IActionResult?> CheckBusinessUnitAccessAsync(
+        long companyId,
+        long businessUnitId,
+        CancellationToken cancellationToken)
+    {
+        // أولًا نستخدم فحص اليوم السادس للتحقق من صلاحية الحساب على الشركة.
+        var (_, error) = await CheckAccessAsync(
+            cancellationToken, companyId: companyId);
+
+        if (error is not null)
+        {
+            return error;
+        }
+
+        // ثانيًا نتحقق من أن رقم النشاط الموجود في الرابط تابع لنفس الشركة.
+        // يشترك العرض والإضافة والتعديل في هذا الفحص.
+        var belongsToCompany = await db.BusinessUnits.AnyAsync(
+            unit => unit.BusinessUnitId == businessUnitId
+                && unit.CompanyId == companyId,
+            cancellationToken);
+
+        return belongsToCompany
+            ? null
+            : NotFound(new { message = "Bu şirkette iş birimi bulunamadı." });
+    }
+
+    // ==========================================
+    // تجهيز بيانات الفرع قبل الحفظ
+    // ==========================================
+
+    private static void ApplyBranchDetails(
+        Branch branch,
+        SaveBusinessUnitBranchRequest request)
+    {
+        // نزيل المسافات المحيطة بالنص، ونحوّل الحقول الاختيارية الفارغة
+        // إلى قيمة فارغة في قاعدة البيانات.
+        branch.Name = request.Name.Trim();
+        branch.City = string.IsNullOrWhiteSpace(request.City)
+            ? null
+            : request.City.Trim();
+        branch.Address = string.IsNullOrWhiteSpace(request.Address)
+            ? null
+            : request.Address.Trim();
+
+        // نطبق الحالة المرسلة إذا حددها المستخدم، ونسجل وقت الحفظ الحالي.
+        branch.IsActive = request.IsActive ?? branch.IsActive;
+        branch.UpdatedAt = DateTime.UtcNow;
+    }
+
+    // ==========================================
+    // الحفظ ومعالجة تجاوز طول الحقول
+    // ==========================================
+
+    private async Task<IActionResult?> SaveBranchChangesAsync(
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return null;
+        }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is Npgsql.PostgresException
+            {
+                SqlState: Npgsql.PostgresErrorCodes.StringDataRightTruncation
+            })
+        {
+            // إذا تجاوز النص حد الحقل في القاعدة، نرجع خطأ في بيانات الطلب
+            // حتى يتمكن المستخدم من تصحيح القيمة وإعادة الحفظ.
+            return BadRequest(new
+            {
+                message = "Şube adı, şehir veya adres alanı çok uzun."
+            });
+        }
+    }
 
     [HttpPost]
     public async Task<IActionResult> Create(
@@ -235,3 +430,21 @@ public sealed record CreateBusinessUnitRequest(
     string? Name,
     string? Sector,
     string? Description);
+
+// ==========================================
+// البيانات المستقبلة من نموذج الفرع
+// ==========================================
+
+public sealed class SaveBusinessUnitBranchRequest
+{
+    // اسم الفرع مطلوب عند الإضافة والتعديل.
+    [Required]
+    public string Name { get; init; } = string.Empty;
+
+    public string? City { get; init; }
+    public string? Address { get; init; }
+
+    // إذا غابت الحالة عن طلب الإضافة، يبدأ الفرع نشطًا.
+    // إذا غابت عن طلب التعديل، نحتفظ بالحالة الحالية في قاعدة البيانات.
+    public bool? IsActive { get; init; }
+}
