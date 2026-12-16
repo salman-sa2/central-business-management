@@ -179,3 +179,8 @@ th { text-align: start; background: #edf2fa; }
 .companies-card .branch-active-field input {
   width: auto;
 }
+
+/* يمتد قسم المستخدمين على عرض الشبكة تحت بطاقات الفروع. */
+.branch-users-section {
+  grid-column: 1 / -1;
+}

@@ -2,20 +2,27 @@ import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import {
   ApiError,
+  createBranchUser,
   createBusinessUnit,
+  getBranchUsers,
   getBusinessUnits,
   getCompanies,
   getManagedBranches,
   saveCompany,
   saveManagedBranch,
   signOut,
+  updateBranchUser,
 } from "./api";
 import type {
   Account,
+  BranchUserUpdateInput,
   BusinessUnitInput,
   Company,
   ManagedBranch,
+  ManagedBranchUser,
 } from "./api";
+
+
 
 type SessionEnd = (notice?: string) => void;
 
@@ -172,6 +179,232 @@ function DetailsForm({
 }
 
 // ==========================================
+// شاشة إدارة حسابات الفرع المختار
+// ==========================================
+
+function BranchUsersSection({
+  companyId,
+  businessUnitId,
+  branch,
+  onSessionEnd,
+}: {
+  companyId: number;
+  businessUnitId: number;
+  branch: ManagedBranch;
+  onSessionEnd: SessionEnd;
+}) {
+  const branchId = branch.branchId;
+
+  // نجلب مستخدمي الفرع الحالي باستخدام دالة التحميل من اليوم السابع.
+  // ترتبط القراءة بالفرع المختار حتى تعرض الشاشة حساباته وحده.
+  const loadUsers = useCallback(
+    (signal: AbortSignal) =>
+      getBranchUsers(companyId, businessUnitId, branchId, signal),
+    [companyId, businessUnitId, branchId],
+  );
+
+  const {
+    items: users,
+    setItems: setUsers,
+    loading,
+    error,
+  } = useApiList(loadUsers, onSessionEnd);
+
+  const [editingUser, setEditingUser] = useState<ManagedBranchUser | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+
+  function chooseUser(user: ManagedBranchUser | null) {
+    // اختيار حساب يفتح وضع التعديل. إلغاء الاختيار يفتح نموذج الإضافة.
+    setEditingUser(user);
+    setFormError("");
+  }
+
+  // ==========================================
+  // قراءة بيانات النموذج وحفظ الحساب
+  // ==========================================
+
+  async function handleUserSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const name = String(fields.get("name") ?? "").trim();
+    const role = fields.get("role");
+
+    // نتحقق من الاسم بعد إزالة المسافات، ومن الدور قبل بناء الطلب.
+    if (!name) {
+      setFormError("Ad soyad zorunludur.");
+      return;
+    }
+
+    if (role !== "BRANCH_MANAGER" && role !== "ACCOUNTANT") {
+      setFormError("Geçerli bir rol seçin.");
+      return;
+    }
+
+    const input: BranchUserUpdateInput = {
+      name,
+      role,
+      isActive: fields.has("isActive"),
+    };
+
+    const userId = editingUser?.userId;
+    setSaving(true);
+    setFormError("");
+
+    try {
+      // نقرأ البريد وكلمة المرور من النموذج عند الإنشاء.
+      // نص كلمة المرور يُرسل كما كتبه المستخدم حتى يستطيع الدخول بالقيمة نفسها.
+      const saved = userId === undefined
+        ? await createBranchUser(companyId, businessUnitId, branchId, {
+            ...input,
+            email: String(fields.get("email") ?? "").trim(),
+            password: String(fields.get("password") ?? ""),
+          })
+        : await updateBranchUser(companyId, businessUnitId, branchId, userId, input);
+
+      // نضيف الحساب الجديد أو نستبدل السجل المعدّل حسب رقمه.
+      setUsers((current) =>
+        userId === undefined
+          ? [...current, saved]
+          : current.map((user) => user.userId === saved.userId ? saved : user),
+      );
+
+      form.reset();
+      chooseUser(null);
+    } catch (requestError) {
+      // تبقى البيانات في النموذج إذا احتاج المستخدم إلى تصحيح حقل وإعادة المحاولة.
+      handleApiError(requestError, onSessionEnd, setFormError);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // ==========================================
+  // عرض الحسابات ونموذج الإضافة والتعديل
+  // ==========================================
+
+  return (
+    <section className="branch-users-section">
+      <div className="companies-grid">
+        <section className="companies-card">
+          <h2>{branch.name} — Kullanıcılar</h2>
+
+          {loading && <p role="status">Kullanıcılar yükleniyor…</p>}
+          {error && <p role="alert">{error}</p>}
+
+          {!loading && !error && (
+            users.length === 0 ? (
+              <p>Bu şubede henüz kullanıcı yok.</p>
+            ) : (
+              <ul>
+                {users.map((user) => (
+                  <li key={user.userId}>
+                    <strong>{user.name}</strong>
+                    <p>{user.email}</p>
+                    <p>
+                      {user.role === "BRANCH_MANAGER" ? "Şube Müdürü" : "Muhasebeci"}
+                      {" · "}
+                      {user.isActive ? "Aktif" : "Pasif"}
+                    </p>
+
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => chooseUser(user)}
+                    >
+                      Düzenle
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )
+          )}
+        </section>
+
+        {!loading && !error && (
+          <section className="companies-card">
+            <h2>{editingUser ? "Kullanıcıyı Düzenle" : "Kullanıcı Ekle"}</h2>
+
+            {/* تغيير مفتاح النموذج يحمّله بقيم الحساب المختار أو يفتحه فارغًا. */}
+            <form
+              key={editingUser?.userId ?? "new-branch-user"}
+              onSubmit={handleUserSubmit}
+            >
+              <fieldset disabled={saving}>
+                <label>
+                  Ad Soyad
+                  <input
+                    name="name"
+                    required
+                    defaultValue={editingUser?.name ?? ""}
+                  />
+                </label>
+
+                {editingUser ? (
+                  <p>{editingUser.email}</p>
+                ) : (
+                  <>
+                    <label>
+                      E-posta
+                      <input name="email" type="email" required maxLength={255} />
+                    </label>
+
+                    <label>
+                      Parola
+                      <input
+                        name="password"
+                        type="password"
+                        autoComplete="new-password"
+                        required
+                        maxLength={256}
+                      />
+                    </label>
+                  </>
+                )}
+
+                <label>
+                  Rol
+                  <select
+                    name="role"
+                    defaultValue={editingUser?.role ?? "ACCOUNTANT"}
+                  >
+                    <option value="ACCOUNTANT">Muhasebeci</option>
+                    <option value="BRANCH_MANAGER">Şube Müdürü</option>
+                  </select>
+                </label>
+
+                <label className="branch-active-field">
+                  <input
+                    name="isActive"
+                    type="checkbox"
+                    defaultChecked={editingUser?.isActive ?? true}
+                  />
+                  Hesap aktif
+                </label>
+
+                <button type="submit">
+                  {saving ? "Kaydediliyor…" : "Kaydet"}
+                </button>
+
+                {editingUser && (
+                  <button type="button" onClick={() => chooseUser(null)}>
+                    Vazgeç
+                  </button>
+                )}
+              </fieldset>
+            </form>
+
+            {formError && <p role="alert">{formError}</p>}
+          </section>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// ==========================================
 // قائمة الفروع ونموذج الإضافة والتعديل
 // ==========================================
 
@@ -206,6 +439,18 @@ function BranchesSection({
   const [editingBranch, setEditingBranch] = useState<ManagedBranch | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+
+  // ==========================================
+  // الفرع المفتوح لإدارة حساباته
+  // ==========================================
+
+  // نحفظ الرقم ونقرأ بيانات الفرع من القائمة الحالية.
+  // إذا تغيّر اسم الفرع، يظهر الاسم الجديد في عنوان شاشة المستخدمين.
+  const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
+
+  const selectedBranch = branches.find(
+    (branch) => branch.branchId === selectedBranchId,
+  );
 
   function chooseBranch(branch: ManagedBranch | null) {
     setEditingBranch(branch);
@@ -302,6 +547,15 @@ function BranchesSection({
                   >
                     Düzenle
                   </button>
+                  
+                  {/* اختيار الفرع الذي نريد عرض حساباته وإدارتها. */}
+                  <button
+                    type="button"
+                    aria-pressed={selectedBranchId === branch.branchId}
+                    onClick={() => setSelectedBranchId(branch.branchId)}
+                  >
+                    Kullanıcılar
+                  </button>
                 </li>
               ))}
             </ul>
@@ -365,6 +619,17 @@ function BranchesSection({
 
           {formError && <p role="alert">{formError}</p>}
         </section>
+      )}
+
+      {/* يبدأ قسم جديد عند تغيير الفرع حتى يحمّل حسابات الفرع المختار. */}
+      {selectedBranch && (
+        <BranchUsersSection
+          key={selectedBranch.branchId}
+          companyId={companyId}
+          businessUnitId={businessUnitId}
+          branch={selectedBranch}
+          onSessionEnd={onSessionEnd}
+        />
       )}
     </div>
   );

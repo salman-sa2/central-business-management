@@ -5,6 +5,7 @@ using CentralBusinessManagement.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 
 namespace CentralBusinessManagement.Controllers;
 
@@ -322,6 +323,280 @@ public sealed class CompaniesController(AppDbContext db) : ControllerBase
         }
     }
 
+    // ==========================================
+    // عرض حسابات الفرع
+    // ==========================================
+
+    [HttpGet("{id:long}/business-units/{businessUnitId:long}/branches/{branchId:long}/users")]
+    public async Task<IActionResult> GetBranchUsers(
+        long id,
+        long businessUnitId,
+        long branchId,
+        CancellationToken cancellationToken)
+    {
+        var accessError = await CheckBranchUserAccessAsync(
+            id, businessUnitId, branchId, cancellationToken);
+
+        if (accessError is not null)
+        {
+            return accessError;
+        }
+
+        // نقرأ الحسابات التابعة للشركة والفرع المختارين.
+        // نعيد حقول العرض مباشرة حتى تكون الاستجابة مناسبة لقائمة المستخدمين.
+        var users = await QueryManagedBranchUsers(id, branchId)
+            .AsNoTracking()
+            .OrderBy(user => user.Name)
+            .ThenBy(user => user.UserId)
+            .Select(user => new BranchUserResponse(
+                user.UserId,
+                user.Name,
+                user.Email,
+                user.Role!.Name,
+                id,
+                branchId,
+                user.IsActive))
+            .ToListAsync(cancellationToken);
+
+        return Ok(users);
+    }
+
+    // ==========================================
+    // إنشاء حساب مدير فرع أو محاسب
+    // ==========================================
+
+    [HttpPost("{id:long}/business-units/{businessUnitId:long}/branches/{branchId:long}/users")]
+    public async Task<IActionResult> CreateBranchUser(
+        long id,
+        long businessUnitId,
+        long branchId,
+        [FromBody] CreateBranchUserRequest request,
+        [FromServices] IPasswordHasher<User> passwordHasher,
+        CancellationToken cancellationToken)
+    {
+        var accessError = await CheckBranchUserAccessAsync(
+            id, businessUnitId, branchId, cancellationToken);
+
+        if (accessError is not null)
+        {
+            return accessError;
+        }
+
+        var role = await FindManagedBranchRoleAsync(request.Role, cancellationToken);
+        if (role is null)
+        {
+            return BadRequest(new
+            {
+                message = "Şube müdürü veya muhasebeci rolünü seçin."
+            });
+        }
+
+        // نعالج البريد بنفس طريقة تسجيل الدخول حتى تتطابق القيمة المحفوظة
+        // مع القيمة التي يبحث عنها الخادم عند دخول المستخدم.
+        var email = request.Email.Trim();
+        var emailExists = await db.Users.AnyAsync(
+            user => user.Email == email, cancellationToken);
+
+        if (emailExists)
+        {
+            return Conflict(new { message = "Bu e-posta zaten kullanılıyor." });
+        }
+
+        // نأخذ الشركة والفرع من المسار الذي تحققنا منه.
+        // يبدأ الحساب نشطًا إذا لم يحدد مسؤول الفرع حالته في الطلب.
+        var now = DateTime.UtcNow;
+        var user = new User
+        {
+            Name = request.Name.Trim(),
+            Email = email,
+            RoleId = role.RoleId,
+            CompanyId = id,
+            BranchId = branchId,
+            IsActive = request.IsActive ?? true,
+            CreatedAt = now,
+            UpdatedAt = now,
+            PasswordHash = string.Empty
+        };
+
+        // نولّد القيمة التي ستُخزن في قاعدة البيانات باستخدام خدمة تسجيل الدخول.
+        user.PasswordHash = passwordHasher.HashPassword(user, request.Password);
+
+        db.Users.Add(user);
+        var saveError = await SaveBranchUserChangesAsync(cancellationToken);
+
+        if (saveError is not null)
+        {
+            return saveError;
+        }
+
+        return StatusCode(
+            StatusCodes.Status201Created,
+            ToBranchUserResponse(user, role.Name, id, branchId));
+    }
+
+    // ==========================================
+    // تعديل الاسم والدور وحالة الحساب
+    // ==========================================
+
+    [HttpPut("{id:long}/business-units/{businessUnitId:long}/branches/{branchId:long}/users/{userId:long}")]
+    public async Task<IActionResult> UpdateBranchUser(
+        long id,
+        long businessUnitId,
+        long branchId,
+        long userId,
+        [FromBody] SaveBranchUserRequest request,
+        CancellationToken cancellationToken)
+    {
+        var accessError = await CheckBranchUserAccessAsync(
+            id, businessUnitId, branchId, cancellationToken);
+
+        if (accessError is not null)
+        {
+            return accessError;
+        }
+
+        // نبحث عن الحساب برقمه داخل حسابات الفرع الذي تحققنا منه.
+        // يتتبع سياق البيانات السجل حتى يحفظ التعديلات عليه.
+        var user = await QueryManagedBranchUsers(id, branchId)
+            .SingleOrDefaultAsync(account => account.UserId == userId, cancellationToken);
+
+        if (user is null)
+        {
+            return NotFound(new { message = "Bu şubede kullanıcı bulunamadı." });
+        }
+
+        var role = await FindManagedBranchRoleAsync(request.Role, cancellationToken);
+        if (role is null)
+        {
+            return BadRequest(new
+            {
+                message = "Şube müdürü veya muhasebeci rolünü seçin."
+            });
+        }
+
+        // عند فتح شاشة السجلات يقرأ الخادم دور الحساب وحالته من القاعدة.
+        // لذلك تظهر صلاحيات الحساب الجديدة في الطلب التالي.
+        user.Name = request.Name.Trim();
+        user.RoleId = role.RoleId;
+        user.IsActive = request.IsActive ?? user.IsActive;
+        user.UpdatedAt = DateTime.UtcNow;
+
+        var saveError = await SaveBranchUserChangesAsync(cancellationToken);
+        if (saveError is not null)
+        {
+            return saveError;
+        }
+
+        return Ok(ToBranchUserResponse(user, role.Name, id, branchId));
+    }
+
+    // ==========================================
+    // فحص صلاحية إدارة حسابات الفرع
+    // ==========================================
+
+    private async Task<IActionResult?> CheckBranchUserAccessAsync(
+        long companyId,
+        long businessUnitId,
+        long branchId,
+        CancellationToken cancellationToken)
+    {
+        // نعيد استخدام فحص اليوم الثامن لصلاحية الشركة وتبعية النشاط لها.
+        var accessError = await CheckBusinessUnitAccessAsync(
+            companyId, businessUnitId, cancellationToken);
+
+        if (accessError is not null)
+        {
+            return accessError;
+        }
+
+        // نتحقق من أن رقم الفرع تابع للنشاط نفسه قبل قراءة حساباته.
+        var branchExists = await db.Branches.AnyAsync(
+            branch => branch.BranchId == branchId
+                && branch.BusinessUnitId == businessUnitId,
+            cancellationToken);
+
+        return branchExists
+            ? null
+            : NotFound(new { message = "Bu iş biriminde şube bulunamadı." });
+    }
+
+    // ==========================================
+    // تحديد الحسابات والأدوار التي تديرها الشاشة
+    // ==========================================
+
+    private IQueryable<User> QueryManagedBranchUsers(long companyId, long branchId)
+    {
+        // العرض والتعديل يعملان على حسابات مدير الفرع والمحاسب داخل الفرع المحدد.
+        return db.Users.Where(user =>
+            user.CompanyId == companyId
+            && user.BranchId == branchId
+            && user.Role != null
+            && (user.Role.Name == "BRANCH_MANAGER" || user.Role.Name == "ACCOUNTANT"));
+    }
+
+    private async Task<Role?> FindManagedBranchRoleAsync(
+        string roleName,
+        CancellationToken cancellationToken)
+    {
+        // الخادم يتحقق بنفسه من أن الدور المرسل أحد أدوار الفرع المسموح بإدارتها.
+        if (roleName is not ("BRANCH_MANAGER" or "ACCOUNTANT"))
+        {
+            return null;
+        }
+
+        return await db.Roles.AsNoTracking().SingleOrDefaultAsync(
+            role => role.Name == roleName,
+            cancellationToken);
+    }
+
+    // ==========================================
+    // حفظ الحساب وتجهيز الرد
+    // ==========================================
+
+    private async Task<IActionResult?> SaveBranchUserChangesAsync(
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return null;
+        }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is Npgsql.PostgresException
+            {
+                SqlState: Npgsql.PostgresErrorCodes.UniqueViolation
+            })
+        {
+            // القيد في القاعدة يحسم تكرار البريد حتى لو وصل طلبان في نفس الوقت.
+            return Conflict(new { message = "Bu e-posta zaten kullanılıyor." });
+        }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is Npgsql.PostgresException
+            {
+                SqlState: Npgsql.PostgresErrorCodes.StringDataRightTruncation
+            })
+        {
+            return BadRequest(new { message = "Ad veya e-posta alanı çok uzun." });
+        }
+    }
+
+    private static BranchUserResponse ToBranchUserResponse(
+        User user,
+        string role,
+        long companyId,
+        long branchId)
+    {
+        // نستخدم نفس شكل بيانات القائمة بعد الإضافة أو التعديل.
+        return new BranchUserResponse(
+            user.UserId,
+            user.Name,
+            user.Email,
+            role,
+            companyId,
+            branchId,
+            user.IsActive);
+    }
+
     [HttpPost]
     public async Task<IActionResult> Create(
         SaveCompanyRequest request, CancellationToken cancellationToken)
@@ -448,3 +723,48 @@ public sealed class SaveBusinessUnitBranchRequest
     // إذا غابت عن طلب التعديل، نحتفظ بالحالة الحالية في قاعدة البيانات.
     public bool? IsActive { get; init; }
 }
+
+// ==========================================
+// بيانات تعديل حساب تابع لفرع
+// ==========================================
+
+public class SaveBranchUserRequest
+{
+    [Required]
+    public string Name { get; init; } = string.Empty;
+
+    [Required]
+    public string Role { get; init; } = string.Empty;
+
+    // عند إرسال الحالة نحفظها. عند غيابها نستخدم الحالة الحالية.
+    public bool? IsActive { get; init; }
+}
+
+// ==========================================
+// البيانات الإضافية عند إنشاء حساب جديد
+// ==========================================
+
+public sealed class CreateBranchUserRequest : SaveBranchUserRequest
+{
+    // نستخدم حدود الحقول نفسها الموجودة في نموذج تسجيل الدخول.
+    [Required, EmailAddress, MaxLength(255)]
+    public string Email { get; init; } = string.Empty;
+
+    [Required, MaxLength(256)]
+    public string Password { get; init; } = string.Empty;
+}
+
+// ==========================================
+// بيانات المستخدم المعادة إلى الواجهة
+// ==========================================
+
+// تختار هذه البنية الحقول التي تظهر في جدول الإدارة.
+public sealed record BranchUserResponse(
+    long UserId,
+    string Name,
+    string Email,
+    string Role,
+    long CompanyId,
+    long BranchId,
+    bool IsActive
+);

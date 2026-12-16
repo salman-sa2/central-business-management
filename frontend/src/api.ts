@@ -246,3 +246,98 @@ export function saveManagedBranch(
     },
   );
 }
+
+// ==========================================
+// أنواع حسابات الفروع والحقول المرسلة
+// ==========================================
+
+export type BranchUserRole = "BRANCH_MANAGER" | "ACCOUNTANT";
+
+export type ManagedBranchUser = {
+  userId: number;
+  name: string;
+  email: string;
+  role: BranchUserRole;
+  companyId: number;
+  branchId: number;
+  isActive: boolean;
+};
+
+export type BranchUserUpdateInput = {
+  name: string;
+  role: BranchUserRole;
+  isActive: boolean;
+};
+
+export type BranchUserCreateInput = BranchUserUpdateInput & {
+  email: string;
+  password: string;
+};
+
+// ==========================================
+// مسار حسابات الفرع وطلب عرض القائمة
+// ==========================================
+
+function branchUsersPath(
+  companyId: number,
+  businessUnitId: number,
+  branchId: number,
+) {
+  // نبدأ من مسار الفروع الموجود، ثم نحدد الفرع المطلوب وحساباته.
+  return `${branchCollectionPath(companyId, businessUnitId)}/${branchId}/users`;
+}
+
+export function getBranchUsers(
+  companyId: number,
+  businessUnitId: number,
+  branchId: number,
+  signal: AbortSignal,
+) {
+  // نمرر إشارة الإلغاء حتى تتوقف القراءة عند الانتقال إلى فرع آخر.
+  return readJson<ManagedBranchUser[]>(
+    branchUsersPath(companyId, businessUnitId, branchId),
+    { signal },
+  );
+}
+
+// ==========================================
+// طلب إنشاء حساب في الفرع
+// ==========================================
+
+export function createBranchUser(
+  companyId: number,
+  businessUnitId: number,
+  branchId: number,
+  input: BranchUserCreateInput,
+) {
+  return readJson<ManagedBranchUser>(
+    branchUsersPath(companyId, businessUnitId, branchId),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+// ==========================================
+// طلب تعديل حساب موجود
+// ==========================================
+
+export function updateBranchUser(
+  companyId: number,
+  businessUnitId: number,
+  branchId: number,
+  userId: number,
+  input: BranchUserUpdateInput,
+) {
+  // نضيف رقم الحساب إلى مسار القائمة حتى يحدد الخادم السجل المطلوب.
+  return readJson<ManagedBranchUser>(
+    `${branchUsersPath(companyId, businessUnitId, branchId)}/${userId}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+  );
+}
