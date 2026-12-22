@@ -1,3 +1,5 @@
+<div dir="rtl">
+
 # نظام الإدارة المركزية وتكامل البيانات للشركات متعددة الفروع
 
 ## 1. تعريف المشروع
@@ -230,13 +232,13 @@
 ## 6.5 منطق الصلاحيات الهرمي
 
 ```text
-Admin
+<bdi dir="ltr"><code>Admin</code></bdi>
   ↓
-Company Manager
+<bdi dir="ltr"><code>Company Manager</code></bdi>
   ↓
-Branch Manager
+<bdi dir="ltr"><code>Branch Manager</code></bdi>
   ↓
-Accountant
+<bdi dir="ltr"><code>Accountant</code></bdi>
 ```
 
 مثال:
@@ -322,15 +324,15 @@ Accountant
 مثلًا:
 
 ```text
-sku
-item_code
-ProductCode
+<bdi dir="ltr"><code>sku</code></bdi>
+<bdi dir="ltr"><code>item_code</code></bdi>
+<bdi dir="ltr"><code>ProductCode</code></bdi>
 ```
 
 تتحول جميعها داخل النظام إلى:
 
 ```text
-product_code
+<bdi dir="ltr"><code>product_code</code></bdi>
 ```
 
 ## 7.10 Dashboard
@@ -639,6 +641,9 @@ product_code
 
 وهذا هو جوهر المشروع:
 
+<div dir="ltr">
+
+~~~text
           Manual Entry
                │
                │
@@ -659,3 +664,8 @@ CSV / Excel ───┼──── API
        ┌───────┴────────┐
        ▼                ▼
    Dashboard          Reports
+~~~
+
+</div>
+
+</div>

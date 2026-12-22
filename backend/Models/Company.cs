@@ -6,6 +6,8 @@ namespace CentralBusinessManagement.Models;
 [Table("companies", Schema = "public")]
 public class Company
 {
+    [Column("reporting_currency")] public string Currency { get; set; } = "TRY";
+    [Column("is_active")] public bool IsActive { get; set; } = true;
     [Key]
     [Column("companyID")]
     public long CompanyId { get; set; }

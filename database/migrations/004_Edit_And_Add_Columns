@@ -1,18 +1,18 @@
 BEGIN;
 
--- تعديل اسم المفتاح الأساسي
+-- Birincil anahtar adını standartlaştırır.
 ALTER TABLE public.business_units
 RENAME COLUMN "businessUnitID" TO "business_unitID";
 
--- تعديل اسم المفتاح الأجنبي في الفروع
+-- Şube dış anahtarını aynı adla eşler.
 ALTER TABLE public.branches
 RENAME COLUMN "businessUnitID" TO "business_unitID";
 
--- إضافة قطاع النشاط
+-- İş birimi sektörü
 ALTER TABLE public.business_units
 ADD COLUMN sector VARCHAR(100);
 
--- إضافة المدينة وحالة الفرع
+-- Şehrin ve etkinlik durumunun eklenmesi
 ALTER TABLE public.branches
 ADD COLUMN city VARCHAR(100),
 ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT TRUE;

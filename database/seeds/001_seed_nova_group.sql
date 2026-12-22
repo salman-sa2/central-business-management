@@ -1,6 +1,6 @@
 BEGIN;
 
--- Keep the lookup and insert steps together if the seed is run twice at once.
+-- Eşzamanlı çalıştırmalarda aynı şirketin iki kez oluşturulmasını önler.
 LOCK TABLE public.companies, public.business_units, public.branches, public.data_sources
     IN SHARE ROW EXCLUSIVE MODE;
 
@@ -86,70 +86,3 @@ JOIN public.branches AS branch ON branch."business_unitID" = unit."business_unit
 JOIN public.data_sources AS source ON source."branchID" = branch."branchID"
 WHERE company.name = 'Nova Group'
 ORDER BY unit.name, branch.city;
-
-
--------------------------------------------------------------------------------------
-
-
-/*BEGIN;
-
--- Serialize repeated seed runs so they cannot both create Nova Group.
-LOCK TABLE public.companies IN SHARE ROW EXCLUSIVE MODE;
-
-WITH demo_business_units (name, sector, source_name, source_type) AS (
-    VALUES
-        ('Nova Electronics', 'Electronics', 'Mock REST API', 'API'),
-        ('Nova Furniture', 'Furniture', 'CSV / Excel', 'FILE'),
-        ('Nova Fashion', 'Fashion', 'Manual Entry', 'MANUAL')
-),
-demo_branches (business_unit_name, city) AS (
-    VALUES
-        ('Nova Electronics', 'İstanbul'),
-        ('Nova Electronics', 'Sakarya'),
-        ('Nova Furniture', 'İstanbul'),
-        ('Nova Furniture', 'Ankara'),
-        ('Nova Fashion', 'İstanbul'),
-        ('Nova Fashion', 'İzmir')
-),
-inserted_company AS (
-    INSERT INTO public.companies (name, description)
-    SELECT 'Nova Group', 'Demo company for testing data integration.'
-    WHERE NOT EXISTS (
-        SELECT 1 FROM public.companies WHERE name = 'Nova Group'
-    )
-    RETURNING "companyID"
-),
-inserted_business_units AS (
-    INSERT INTO public.business_units ("companyID", name, sector)
-    SELECT company."companyID", demo.name, demo.sector
-    FROM inserted_company AS company
-    CROSS JOIN demo_business_units AS demo
-    RETURNING "business_unitID", name
-),
-inserted_branches AS (
-    INSERT INTO public.branches ("business_unitID", name, city)
-    SELECT unit."business_unitID", demo.city || ' Şubesi', demo.city
-    FROM inserted_business_units AS unit
-    JOIN demo_branches AS demo ON demo.business_unit_name = unit.name
-    RETURNING "branchID", "business_unitID"
-)
-INSERT INTO public.data_sources ("branchID", name, source_type)
-SELECT branch."branchID", demo.source_name, demo.source_type
-FROM inserted_branches AS branch
-JOIN inserted_business_units AS unit ON unit."business_unitID" = branch."business_unitID"
-JOIN demo_business_units AS demo ON demo.name = unit.name;
-
-COMMIT;
-
-SELECT company.name AS company,
-       unit.name AS business_unit,
-       branch.city,
-       source.name AS data_source,
-       source.source_type
-FROM public.companies AS company
-JOIN public.business_units AS unit ON unit."companyID" = company."companyID"
-JOIN public.branches AS branch ON branch."business_unitID" = unit."business_unitID"
-JOIN public.data_sources AS source ON source."branchID" = branch."branchID"
-WHERE company.name = 'Nova Group'
-ORDER BY unit.name, branch.city;
-*/

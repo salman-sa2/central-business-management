@@ -1,186 +1,502 @@
 :root {
-    font-family: "Segoe UI", system-ui, sans-serif;
-    color: #18283f;
-    background: #f3f6fb;
-    --navy: #142239;
-    --blue: #2854c5;
-    --line: #d6dfed;
+  font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #1f302d;
+  background: #f3f6f5;
+  --forest: #1c372f;
+  --accent: #21634d;
+  --muted: #586d67;
+  --line: #dce5e1;
+  --paper: #fff;
+  --radius: 14px;
+  --shadow: 0 2px 4px #18342905;
 }
-
-* { box-sizing: border-box; }
-body { margin: 0; }
-h1, h2, p { margin: 0 0 1rem; }
-
-.shell {
-    width: min(1120px, calc(100% - 2rem));
-    margin: 2rem auto;
-}
-
-.login {
-    min-height: 100vh;
-    display: grid;
-    place-items: center;
-    padding: 1rem;
-}
-
-.login .card { width: min(100%, 420px); }
-
-.topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 2rem;
-    background: var(--navy);
-    color: white;
-    padding: 1rem 1.25rem;
-    border-radius: .8rem;
-}
-
-.brand { font-weight: 750; margin-bottom: .35rem; }
-.branch { color: #52627a; }
-
-.layout {
-    display: grid;
-    grid-template-columns: minmax(235px, 300px) minmax(0, 1fr);
-    gap: 1rem;
-    align-items: start;
-}
-
-.card {
-    background: white;
-    border: 1px solid var(--line);
-    border-radius: .8rem;
-    padding: 1.3rem;
-}
-
-.fields, label {
-    display: grid;
-    gap: .55rem;
-}
-
-.fields { gap: 1rem; }
-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-
-input, select, textarea, button {
-    width: 100%;
-    border: 1px solid var(--line);
-    border-radius: .45rem;
-    padding: .65rem .75rem;
-    font: inherit;
-}
-
-button {
-    background: var(--blue);
-    color: white;
-    border-color: transparent;
-    cursor: pointer;
-}
-
-button:disabled { opacity: .65; cursor: wait; }
-.topbar button { width: auto; }
-:focus-visible { outline: 3px solid #789dff; outline-offset: 2px; }
-
-.table-scroll { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; text-align: start; }
-th, td { padding: .65rem .5rem; border-bottom: 1px solid var(--line); }
-th { text-align: start; background: #edf2fa; }
-.amount { text-align: end; white-space: nowrap; }
-
-.error, .success { border-radius: .45rem; padding: .7rem; }
-.error { background: #fff0ef; color: #8a2521; }
-.success { background: #e8f8ef; color: #246542; }
-
-/* نرتب النموذج والسجل عموديًا على الشاشات الضيقة. */
-@media (max-width: 780px) {
-    .layout { grid-template-columns: 1fr; }
-}
-
-/* نحصر التنسيق داخل صفحة الشركات حتى نستخدمها بجانب شاشات التطبيق الحالية. */
-.companies-page {
-  width: min(68rem, calc(100% - 2rem));
-  margin: 2rem auto;
-}
-
-.companies-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 1rem;
-}
-
-/* الشاشة الواسعة تعرض الأقسام جنبًا إلى جنب.
-   إذا ضاقت المساحة تنتقل الأعمدة إلى صفوف تلقائيًا. */
-.companies-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  gap: 1rem;
-  margin-top: 1rem;
-  align-items: start;
-}
-
-.companies-card {
-  padding: 1rem;
-  border: 1px solid #d9e0e8;
-  border-radius: 0.75rem;
-  background: #fff;
-  color: #172536;
-}
-
-.companies-card fieldset {
-  display: grid;
-  gap: 0.75rem;
-  border: 0;
-  margin: 0;
-  padding: 0;
-  min-width: 0;
-}
-
-.companies-card label {
-  display: grid;
-  gap: 0.35rem;
-}
-
-.companies-card :is(input, textarea, select) {
+* {
   box-sizing: border-box;
-  width: 100%;
-  padding: 0.55rem;
-  font: inherit;
-  color: #172536;
-  background: #fff;
-  border: 1px solid #aebbc9;
-  border-radius: 0.35rem;
 }
-
-.companies-page button {
-  padding: 0.55rem 0.8rem;
+body,
+h1,
+h2,
+h3,
+p,
+fieldset {
+  margin: 0;
+}
+body {
+  min-width: 320px;
+}
+h1,
+h2,
+h3 {
+  color: var(--forest);
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+:lang(ar) {
+  letter-spacing: normal;
+}
+h2 {
+  font-size: 1.66rem;
+}
+h3 {
+  font-size: 1.06rem;
+}
+p {
+  margin-block: 0.7rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+small {
+  font-size: 0.81rem;
+  color: var(--muted);
+  display: block;
+  font-weight: 500;
+}
+small[role="status"] {
+  color: var(--accent);
+  font-weight: 700;
+}
+a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+a:hover {
+  color: var(--accent);
+}
+svg {
+  flex: none;
+}
+button,
+input,
+select,
+textarea,
+.button {
   font: inherit;
+  font-size: 0.9rem;
+  border-radius: 8px;
+  min-height: 39px;
+  padding: 0.52rem 0.78rem;
+  border: 1px solid #ccd9d3;
+  background: white;
+  color: inherit;
+  min-width: 0;
+  max-width: 100%;
+}
+textarea {
+  resize: vertical;
+  min-height: 72px;
+}
+select {
   cursor: pointer;
+  text-overflow: ellipsis;
 }
-
-.companies-page button:disabled {
-  cursor: wait;
-  opacity: 0.65;
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.48rem;
+  font-weight: 600;
+  color: white;
+  background: var(--accent);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
-
-.companies-page [role="alert"] {
-  color: #a32020;
+button:hover,
+.button:hover {
+  background: #163f31;
+  color: white;
 }
-
-/* تنسيق مربع اختيار حالة الفرع */
-.companies-card .branch-active-field {
+button:disabled {
+  cursor: default;
+  opacity: 0.54;
+}
+.plain {
+  color: var(--forest);
+  background: white;
+  border-color: var(--line);
+}
+.plain:hover {
+  background: #e5eee9;
+  color: #1b4936;
+}
+.icon {
+  padding: 0.45rem;
+  border: 0;
+}
+:focus-visible {
+  outline: 3px solid #3f98cc;
+  outline-offset: 2px;
+}
+nav,
+header,
+footer,
+.title,
+.checks,
+.check,
+.balances {
   display: flex;
   align-items: center;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+header,
+footer,
+.title {
+  justify-content: space-between;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #445951;
+  font-size: 0.84rem;
+  font-weight: 600;
+  min-width: 0;
+}
+input,
+select,
+textarea {
+  font-weight: 400;
+  color: #1b2d26;
+}
+.check {
+  flex-direction: row;
+  justify-content: flex-start;
+  min-height: 39px;
   gap: 0.5rem;
 }
-
-/* يأخذ مربع الاختيار حجمه الطبيعي داخل النموذج. */
-.companies-card .branch-active-field input {
-  width: auto;
+.checks {
+  grid-column: 1/-1;
 }
-
-/* يمتد قسم المستخدمين على عرض الشبكة تحت بطاقات الفروع. */
-.branch-users-section {
-  grid-column: 1 / -1;
+input[type="checkbox"] {
+  min-height: auto;
+  accent-color: var(--accent);
+  width: 17px;
+  height: 17px;
+}
+fieldset {
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+article,
+.filters {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.2rem;
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+article h3 + .scroll,
+article > .scroll:not(:first-child),
+article > nav {
+  margin-top: 1rem;
+}
+article > .grid + form,
+article > .grid + label,
+article > button + form,
+article > .title + form,
+form > .grid + nav {
+  margin-top: 1rem;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
+  align-items: end;
+  gap: 1rem;
+}
+form.grid > button {
+  justify-self: start;
+  min-width: 110px;
+}
+form.grid > p,
+form.grid > small {
+  grid-column: 1/-1;
+}
+.filters {
+  display: flex;
+  align-items: end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.95rem 1.1rem;
+}
+.filters label {
+  flex: 1 1 134px;
+  max-width: 310px;
+}
+.filters select,
+.filters input {
+  width: 100%;
+}
+.filters [type="date"] {
+  min-width: 132px;
+}
+.filters label:has([type="date"]) {
+  flex-basis: 142px;
+  max-width: 200px;
+}
+.file {
+  position: relative;
+}
+.file span {
+  border: 1px dashed #84a695;
+  padding: 0.58rem;
+  border-radius: 8px;
+  color: var(--accent);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: #f3faf6;
+}
+.file input {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.file:focus-within span {
+  outline: 3px solid #459ed1;
+}
+form .grid {
+  margin-block: 1rem;
+}
+.issues {
+  max-height: 235px;
+  overflow: auto;
+}
+.scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+table {
+  border-spacing: 0;
+  border-collapse: separate;
+  width: 100%;
+  font-size: 0.88rem;
+  text-align: start;
+}
+th,
+td {
+  padding: 0.74rem 0.83rem;
+  text-align: start;
+  border-bottom: 1px solid #e9eeec;
+  vertical-align: middle;
+  line-height: 1.45;
+}
+th {
+  font-size: 0.8rem;
+  background: #f2f6f4;
+  color: #486058;
+  white-space: nowrap;
+  cursor: default;
+  font-weight: 600;
+}
+th:first-child {
+  border-start-start-radius: 8px;
+  border-end-start-radius: 8px;
+}
+th:last-child {
+  border-start-end-radius: 8px;
+  border-end-end-radius: 8px;
+}
+td {
+  max-width: 320px;
+  overflow-wrap: anywhere;
+  min-width: 80px;
+}
+tbody tr:last-child td {
+  border-bottom: none;
+}
+tbody tr:hover {
+  background: #f8fbfa;
+}
+td button {
+  min-height: 30px;
+  font-size: 0.8rem;
+  padding: 0.3rem 0.6rem;
+}
+.nowrap,
+.numeric {
+  white-space: nowrap;
+  max-width: none;
+  font-variant-numeric: tabular-nums;
+}
+.numeric {
+  text-align: end;
+  min-width: auto;
+}
+.numeric bdi {
+  color: #26292d;
+  direction: ltr;
+  white-space: nowrap;
+}
+.badge {
+  padding: 0.26rem 0.6rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  border-radius: 20px;
+  background: #e9eef1;
+  color: #385267;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.badge:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.active,
+.SUCCESS,
+.SALE {
+  color: #12674d;
+  background: #ddf5e9;
+}
+.inactive,
+.FAILED,
+.RETURN {
+  color: #a43240;
+  background: #fce9ec;
+}
+.RUNNING,
+.EXPENSE,
+.PARTIAL_SUCCESS {
+  color: #8b500f;
+  background: #fff0d9;
+}
+.PURCHASE {
+  color: #255e9a;
+  background: #e6f0fd;
+}
+.error {
+  color: #a12e3c;
+  display: block;
+  margin-block: 0.5rem;
+  font-weight: 500;
+}
+.notice,
+.empty {
+  padding: 1rem;
+  border: 1px dashed var(--line);
+  text-align: center;
+  border-radius: 10px;
+  background: #f9fbfa;
+}
+.pager {
+  justify-content: flex-end;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.skeleton {
+  padding: 1rem;
+  display: grid;
+  gap: 1rem;
+}
+.skeleton i {
+  display: block;
+  border-radius: 14px;
+  height: 82px;
+  background: linear-gradient(100deg, #e4ebe8 30%, #fbfcfb 50%, #e4ebe8 70%);
+  background-size: 300% 100%;
+  animation: load 1.5s infinite;
+}
+.skeleton i:last-child {
+  height: 190px;
+}
+@keyframes load {
+  from {
+    background-position: 100%;
+  }
+  to {
+    background-position: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton i {
+    animation: none;
+  }
+}
+@media (max-width: 600px) {
+  .filters label,
+  .filters label:has([type="date"]) {
+    max-width: 100%;
+    flex-basis: 130px;
+  }
+  .filters button {
+    flex: auto;
+  }
+  .filters,
+  article {
+    padding: 0.9rem;
+  }
+  h2 {
+    font-size: 1.38rem;
+  }
+  .grid {
+    gap: 0.75rem;
+  }
+  td,
+  th {
+    padding: 0.66rem;
+  }
+  .grid > button {
+    width: 100%;
+  }
+}
+.dateBox {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.dateBox input {
+  width: 100%;
+  direction: ltr;
+}
+.dateBox bdi {
+  position: absolute;
+  left: 0.82rem;
+  right: 2.4rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  font-weight: 400;
+  color: #30473f;
+  font-size: 0.88rem;
+}
+.dateBox:focus-within bdi {
+  display: none;
+}
+.dateBox input:not(:focus)::-webkit-datetime-edit {
+  opacity: 0;
+}
+[dir="rtl"] .dateBox bdi {
+  text-align: right;
+}
+@supports not selector(input::-webkit-datetime-edit) {
+  .dateBox bdi {
+    display: none;
+  }
+}
+@media print {
+  .filters,
+  .tabs,
+  .pager,
+  aside nav,
+  .shell .scrim {
+    display: none !important;
+  }
 }

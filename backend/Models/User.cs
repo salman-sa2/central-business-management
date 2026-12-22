@@ -40,7 +40,7 @@ public class User
     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
     public DateTime CreatedAt { get; set; }
 
-    [Column("updated_at")]
+    [ConcurrencyCheck, Column("updated_at")]
     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
     public DateTime UpdatedAt { get; set; }
 }

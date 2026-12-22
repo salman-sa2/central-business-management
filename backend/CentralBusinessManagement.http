@@ -1,6 +1,7 @@
-@CentralBusinessManagement_HostAddress = http://localhost:5201
+@api = http://localhost:5201/api
 
-GET {{CentralBusinessManagement_HostAddress}}/weatherforecast/
-Accept: application/json
+### Geçerli oturum
+GET {{api}}/auth/me
 
-###
+### Yetkili organizasyon ağacı
+GET {{api}}/workspace

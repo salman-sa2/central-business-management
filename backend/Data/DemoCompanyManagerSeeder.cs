@@ -9,11 +9,10 @@ internal static class DemoCompanyManagerSeeder
     public static async Task RunAsync(WebApplication app)
     {
         const string email = "manager.nova-demo@example.test";
-        const string companyName = "Nova Day 6 Demo";
+        const string companyName = "Nova Group";
 
-        // نقرأ كلمة المرور من إعداد مؤقت وقت تشغيل الأمر.
         var password = app.Configuration["DemoCompanyManager:Password"];
-        if (string.IsNullOrWhiteSpace(password))
+        if (!app.Environment.IsDevelopment() || string.IsNullOrWhiteSpace(password) || password.Length is < 12 or > 256)
         {
             throw new InvalidOperationException("Set DemoCompanyManager__Password first.");
         }
@@ -22,14 +21,12 @@ internal static class DemoCompanyManagerSeeder
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>();
 
-        // نبحث بالبريد حتى تقدر تشغّل الأمر مرة ثانية بدون تكرار الحساب.
         if (await db.Users.AnyAsync(user => user.Email == email))
         {
             Console.WriteLine($"Account already exists: {email}");
             return;
         }
 
-        // نقرأ رقم الدور ورقم الشركة من قاعدة البيانات.
         var role = await db.Roles.SingleOrDefaultAsync(role => role.Name == "COMPANY_MANAGER")
             ?? throw new InvalidOperationException("Role COMPANY_MANAGER was not found.");
 
@@ -43,14 +40,13 @@ internal static class DemoCompanyManagerSeeder
             Email = email,
             RoleId = role.RoleId,
             CompanyId = company.CompanyId,
-            BranchId = null, // نطاق مدير الشركة يشمل الشركة كاملة.
+            BranchId = null,
             IsActive = true,
             CreatedAt = now,
             UpdatedAt = now,
             PasswordHash = string.Empty
         };
 
-        // نحسب الهاش قبل حفظ الحساب في PostgreSQL.
         manager.PasswordHash = hasher.HashPassword(manager, password);
         db.Users.Add(manager);
         await db.SaveChangesAsync();

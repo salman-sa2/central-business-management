@@ -1,299 +1,547 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useState } from "react";
 import {
-    ApiError, createRecord, getAccount, getBranch, getRecords,
-    recordLabels, signIn, signOut,
-    type Account, type Branch, type FinancialRecord, type RecordType,
-} from "./api";
+  BrowserRouter,
+  Routes,
+  Route,
+  Link,
+  Navigate,
+  useNavigate,
+  useParams,
+  useLocation,
+} from "react-router-dom";
+import { api, ApiError, type Account, type Tree } from "./api";
+import { Brand, Language, Form, Field, Notice } from "./ui";
+import { useData } from "./useData";
+import { t, lang, setZone } from "./i18n";
 import { CompaniesPage } from "./CompaniesPage";
+import { Reports } from "./Reports";
+import { Entry, Imports } from "./Operations";
+import { Directory } from "./Directory";
+import {
+  LayoutDashboard,
+  ChartNoAxesCombined,
+  PenLine,
+  RefreshCw,
+  History,
+  Building2,
+  Users,
+  Package,
+  Database,
+  ShieldCheck,
+  PanelLeft,
+  Network,
+  Store,
+  LogOut,
+  ArrowUpRight,
+  LockKeyhole,
+  Layers,
+  FileChartColumn,
+  Waypoints,
+  SquareCheck,
+} from "lucide-react";
+import "./App.css";
 
-const amountFormatter = new Intl.NumberFormat("tr-TR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-});
-
-function errorText(error: unknown) {
-    return error instanceof Error ? error.message : "İşlem tamamlanamadı.";
+function PublicHeader() {
+  return (
+    <header>
+      <Brand />
+      <nav>
+        <Language />
+        <Link to="/login">{t("signIn")}</Link>
+        <Link className="button" to="/register">
+          {t("register")}
+        </Link>
+      </nav>
+    </header>
+  );
+}
+function Landing() {
+  return (
+    <div className="public">
+      <PublicHeader />
+      <main>
+        <section className="hero">
+          <div>
+            <small>{t("intro")}</small>
+            <h1>{t("headline")}</h1>
+            <p>{t("sub")}</p>
+            <nav>
+              <Link className="button" to="/login">
+                {t("signIn")}
+              </Link>
+              <a href="#how">{t("how")} ↓</a>
+            </nav>
+          </div>
+          <div className="preview">
+            <img
+              src={"/screens/" + lang + "-dashboard.png"}
+              alt={t("preview")}
+            />
+          </div>
+        </section>
+        <div className="methods">
+          {["entry", "CSV", "EXCEL", "API"].map((k) => (
+            <b key={k}>{t(k)}</b>
+          ))}
+        </div>
+        <section id="how">
+          <h2>{t("how")}</h2>
+          <div className="steps">
+            {["connect", "check", "compare"].map((k, i) => (
+              <article key={k}>
+                <small>
+                  {
+                    [
+                      <Waypoints key="1" />,
+                      <SquareCheck key="2" />,
+                      <ChartNoAxesCombined key="3" />,
+                    ][i]
+                  }{" "}
+                  0{i + 1}
+                </small>
+                <h3>{t(k)}</h3>
+                <p>{t(k + "Body")}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+        <section className="showcase">
+          <img
+            src={"/screens/" + lang + "-reports.png"}
+            loading="lazy"
+            alt={t("reports")}
+          />
+          <div>
+            <FileChartColumn />
+            <h2>{t("insight")}</h2>
+            <p>{t("insightBody")}</p>
+            <Layers />
+            <h3>{t("structure")}</h3>
+            <p>{t("scopeBody")}</p>
+          </div>
+        </section>
+        <section className="secure">
+          <LockKeyhole />
+          <div>
+            <h2>{t("security")}</h2>
+            <p>{t("securityBody")}</p>
+          </div>
+          <Link className="button" to="/register">
+            {t("register")}
+          </Link>
+        </section>
+      </main>
+      <footer>
+        <Brand />
+        {t("intro")}
+      </footer>
+    </div>
+  );
 }
 
-function todayInRiyadh() {
-    // نبدأ بتاريخ اليوم بتوقيت الرياض وننسقه لحقل التاريخ.
-    const parts = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "Asia/Riyadh",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-    }).formatToParts(new Date());
-
-    const date = Object.fromEntries(parts.map(part => [part.type, part.value]));
-    return `${date.year}-${date.month}-${date.day}`;
-}
-
-function Login({ onSuccess, notice }: {
-    onSuccess: (account: Account) => void;
-    notice: string;
-}) {
-    const [error, setError] = useState(notice);
-    const [busy, setBusy] = useState(false);
-
-    async function submit(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        if (busy) return;
-
-        const fields = new FormData(event.currentTarget);
-        const email = String(fields.get("email") ?? "").trim();
-        const password = String(fields.get("password") ?? "");
-
-        setBusy(true);
-        setError("");
-
-        try {
-            // نفتح الجلسة ثم ننتقل إلى شاشة الحساب الذي أعاده الخادم.
-            onSuccess(await signIn(email, password));
-        } catch (failure) {
-            setError(
-                failure instanceof ApiError && failure.status === 401
-                    ? "E-posta veya şifre hatalı."
-                    : errorText(failure),
-            );
-        } finally {
-            setBusy(false);
-        }
-    }
-
-    return (
-        <main className="login">
-            <form className="card fields" onSubmit={submit}>
-                <p className="brand">Nova Yönetim</p>
-                <h1>Oturum Aç</h1>
-
-                <label>E-posta
-                    <input name="email" type="email" autoComplete="username" required />
-                </label>
-
-                <label>Şifre
-                    <input name="password" type="password" autoComplete="current-password" required />
-                </label>
-
-                {error && <p className="error" role="alert">{error}</p>}
-                <button disabled={busy}>{busy ? "Giriş yapılıyor…" : "Giriş Yap"}</button>
-            </form>
-        </main>
-    );
-}
-
-function Ledger({ account, onSessionEnd }: {
-    account: Account;
-    onSessionEnd: (message?: string) => void;
-}) {
-    const branchId = account.branchId;
-    const [branch, setBranch] = useState<Branch | null>(null);
-    const [records, setRecords] = useState<FinancialRecord[]>([]);
-    const [loadError, setLoadError] = useState("");
-    const [feedback, setFeedback] = useState<{ kind: "error" | "success"; text: string } | null>(null);
-    const [pending, setPending] = useState<"save" | "logout" | null>(null);
-
-    useEffect(() => {
-        if (branchId === null) return;
-
-        const controller = new AbortController();
-
-        // نقرأ تفاصيل الفرع وسجله معًا باستخدام صلاحية الحساب.
-        Promise.all([
-            getBranch(branchId, controller.signal),
-            getRecords(branchId, controller.signal),
-        ]).then(([branchData, rows]) => {
-            if (controller.signal.aborted) return;
-            setBranch(branchData);
-            setRecords(rows);
-        }).catch(error => {
-            if (controller.signal.aborted) return;
-            if (error instanceof ApiError && error.status === 401) {
-                onSessionEnd(error.message);
-                return;
-            }
-            setLoadError(errorText(error));
-        });
-
-        return () => controller.abort();
-    }, [branchId, onSessionEnd]);
-
-    async function save(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        if (branchId === null || !branch?.isActive || pending) return;
-
-        const form = event.currentTarget;
-        const fields = new FormData(form);
-        const amount = String(fields.get("amount") ?? "").trim().replace(",", ".");
-
-        // نقبل الفاصلة التركية أو النقطة، وبحد أقصى منزلتين عشريتين.
-        if (!/^\d{1,12}(\.\d{1,2})?$/.test(amount)) {
-            setFeedback({ kind: "error", text: "Tutarı en fazla iki ondalık basamakla girin." });
-            return;
-        }
-
-        setPending("save");
-        setFeedback(null);
-
-        try {
-            const saved = await createRecord(branchId, {
-                recordType: String(fields.get("recordType")) as RecordType,
-                recordDate: String(fields.get("recordDate")),
-                amount: Number(amount),
-                notes: String(fields.get("notes") ?? "").trim() || null,
-            });
-
-            // نعرض القيد الذي أعاده الخادم بعد الحفظ ونرتب السجل من الأحدث.
-            setRecords(current => [saved, ...current].sort((a, b) =>
-                b.recordDate.localeCompare(a.recordDate) ||
-                b.financialRecordId - a.financialRecordId,
-            ));
-
-            form.reset();
-            setFeedback({ kind: "success", text: `Kayıt #${saved.financialRecordId} kaydedildi.` });
-        } catch (error) {
-            if (error instanceof ApiError && error.status === 401) {
-                onSessionEnd(error.message);
-                return;
-            }
-            setFeedback({ kind: "error", text: errorText(error) });
-        } finally {
-            setPending(null);
-        }
-    }
-
-    async function logout() {
-        if (pending) return;
-        setPending("logout");
-
-        try {
-            await signOut();
-            onSessionEnd();
-        } catch (error) {
-            if (error instanceof ApiError && error.status === 401) {
-                onSessionEnd();
-                return;
-            }
-            setFeedback({ kind: "error", text: errorText(error) });
-        } finally {
-            setPending(null);
-        }
-    }
-
-    return (
-        <main className="shell">
-            <header className="topbar">
-                <div>
-                    <p className="brand">Nova Yönetim</p>
-                    <span>{account.name} · {account.role === "ACCOUNTANT" ? "Muhasebeci" : account.role}</span>
-                </div>
-                <button type="button" onClick={logout} disabled={pending !== null}>Çıkış Yap</button>
-            </header>
-
-            <h1>Finansal Kayıtlar</h1>
-            {branch && <p className="branch">{branch.name}</p>}
-            {feedback && (
-                <p className={feedback.kind} role={feedback.kind === "error" ? "alert" : "status"}>
-                    {feedback.text}
-                </p>
+function Login({ register = false }: { register?: boolean }) {
+  const go = useNavigate();
+  return (
+    <div className="public">
+      <PublicHeader />
+      <main className="auth">
+        <article>
+          <small>CBM · {t("intro")}</small>
+          <h2>{t(register ? "register" : "signIn")}</h2>
+          {register && <p>{t("help")}</p>}
+          <Form
+            label={register ? "register" : "signIn"}
+            submit={async (data) => {
+              try {
+                await api(
+                  register ? "accounts/register" : "auth/login",
+                  Object.fromEntries(data),
+                );
+                if (!register)
+                  localStorage.setItem("cbm.session", crypto.randomUUID());
+                go(register ? "/login" : "/app", { replace: true });
+              } catch (e) {
+                if (e instanceof ApiError && e.status === 401)
+                  throw Error(t("wrong"));
+                throw e;
+              }
+            }}
+          >
+            {register ? (
+              <>
+                <Field name="name" />
+                <Field name="token" max={3000} />
+              </>
+            ) : (
+              <Field name="email" type="email" max={255} />
             )}
-            {loadError && <p className="error" role="alert">{loadError}</p>}
-            {branchId === null && <p>Bu hesaba atanmış bir şube bulunmuyor.</p>}
-            {branchId !== null && !branch && !loadError && <p>Şube kayıtları yükleniyor…</p>}
+            <label>
+              {t("password")}
+              <input
+                type="password"
+                name="password"
+                required
+                minLength={register ? 12 : 1}
+                maxLength={256}
+                autoComplete={register ? "new-password" : "current-password"}
+              />
+              {register && <small>{t("passwordHelp")}</small>}
+            </label>
+          </Form>
+        </article>
+      </main>
+    </div>
+  );
+}
 
-            {branch && (
-                <div className="layout">
-                    <section className="card">
-                        <h2>Yeni Kayıt</h2>
-                        <form onSubmit={save}>
-                            <fieldset className="fields" disabled={pending !== null || !branch.isActive}>
-                                <label>Kayıt Türü
-                                    <select name="recordType" defaultValue="EXPENSE">
-                                        {Object.entries(recordLabels).map(([code, label]) => (
-                                            <option key={code} value={code}>{label}</option>
-                                        ))}
-                                    </select>
-                                </label>
-                                <label>Tarih
-                                    <input name="recordDate" type="date" defaultValue={todayInRiyadh()} required />
-                                </label>
-                                <label>Tutar
-                                    <input name="amount" inputMode="decimal" placeholder="0,00" required />
-                                </label>
-                                <label>Not
-                                    <textarea name="notes" rows={3} />
-                                </label>
-                                <button>{pending === "save" ? "Kaydediliyor…" : "Kaydet"}</button>
-                            </fieldset>
-                        </form>
-                        {!branch.isActive && <p>Bu şube pasif.</p>}
-                    </section>
+function Workspace() {
+  const route = useLocation();
+  const me = useData<Account>("auth/me");
+  const [version, refresh] = useState(0);
 
-                    <section className="card">
-                        <h2>Şube Kayıtları</h2>
-                        {records.length === 0 ? <p>Henüz kayıt yok.</p> : (
-                            <div className="table-scroll">
-                                <table>
-                                    <thead>
-                                        <tr><th>Tarih</th><th>Tür</th><th>Not</th><th>Tutar</th></tr>
-                                    </thead>
-                                    <tbody>
-                                        {records.map(record => (
-                                            <tr key={record.financialRecordId}>
-                                                <td>{record.recordDate.split("-").reverse().join(".")}</td>
-                                                <td>{recordLabels[record.recordType]}</td>
-                                                <td>{record.notes || "—"}</td>
-                                                <td className="amount">{amountFormatter.format(record.amount)}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        )}
-                    </section>
-                </div>
+  const { page = "dashboard", scope, id } = useParams();
+  const tree = useData<Tree>("workspace?v=" + version);
+  const [collapsed, toggle] = useState(false),
+    [drawer, open] = useState(false);
+  const [error, setError] = useState("");
+  if (!me.value || !tree.value)
+    return <Notice error={me.error || tree.error} />;
+  const a = me.value,
+    d = tree.value;
+  setZone(d.zone);
+  const admin = a.role === "ADMIN",
+    manage = admin || a.role === "COMPANY_MANAGER";
+  const groups = [
+    [
+      "home",
+      [
+        ["dashboard", LayoutDashboard],
+        ["reports", ChartNoAxesCombined],
+      ],
+    ],
+    [
+      "operations",
+      [
+        ["entry", PenLine],
+        ["imports", RefreshCw],
+        ["logs", History],
+      ],
+    ],
+    [
+      "admin",
+      [
+        ["manage", Building2],
+        ["users", Users],
+        ["products", Package],
+        ["source", Database],
+        ["audit", ShieldCheck],
+      ],
+    ],
+  ] as const;
+  const pages = [
+    "dashboard",
+    "reports",
+    "entry",
+    "profile",
+    "imports",
+    "logs",
+    ...(a.role !== "ACCOUNTANT" ? ["users", "audit"] : []),
+    ...(manage ? ["manage", "products", "source"] : []),
+  ];
+  const branch = d.branches.find(
+    (b) => b.branchId === (scope === "branch" ? Number(id) : a.branchId),
+  );
+  const unit = d.units.find(
+    (u) =>
+      u.businessUnitId ===
+      (scope === "unit" ? Number(id) : branch?.businessUnitId),
+  );
+  const company = d.companies.find(
+    (c) =>
+      c.companyId ===
+      (scope === "company" ? Number(id) : (unit?.companyId ?? a.companyId)),
+  );
+  const denied =
+    !pages.includes(page) ||
+    (!!scope &&
+      (!id ||
+        !/^[1-9][0-9]*$/.test(id) ||
+        ["users", "audit", "profile"].includes(page) ||
+        !(scope === "company"
+          ? company
+          : scope === "unit"
+            ? unit
+            : scope === "branch"
+              ? branch
+              : null)));
+  const suffix = scope ? "/" + scope + "/" + id : "";
+  const path = (k: string) => "/app/" + k;
+  const reload = () => refresh((v) => v + 1);
+  const visible = d.branches.filter((b) =>
+    branch
+      ? b === branch
+      : unit
+        ? b.businessUnitId === unit.businessUnitId
+        : company
+          ? d.units.some(
+              (u) =>
+                u.companyId === company.companyId &&
+                u.businessUnitId === b.businessUnitId,
+            )
+          : true,
+  );
+  const branchLink = (b: Tree["branches"][number]) => (
+    <Link
+      key={b.branchId}
+      aria-current={b === branch ? "page" : undefined}
+      to={"/app/dashboard/branch/" + b.branchId}
+    >
+      <Store size={15} />
+      <bdi>{b.name}</bdi>
+    </Link>
+  );
+  return (
+    <div
+      className={
+        "shell" + (collapsed ? " collapsed" : "") + (drawer ? " drawer" : "")
+      }
+    >
+      {drawer && (
+        <button
+          className="scrim"
+          onClick={() => open(false)}
+          aria-label={t("menu")}
+        />
+      )}
+      <aside
+        onClick={(e) => {
+          if ((e.target as Element).closest("a")) open(false);
+        }}
+      >
+        <Brand inside />
+        <div className="sideScroll">
+          {groups.map(([name, items]) => {
+            const list = items.filter(([k]) => pages.includes(k));
+            return list.length ? (
+              <nav key={name}>
+                <small>{t(name)}</small>
+                {list.map(([k, Icon]) => (
+                  <Link
+                    key={k}
+                    title={t(k)}
+                    aria-current={k === page ? "page" : undefined}
+                    to={path(k)}
+                  >
+                    <Icon size={18} />
+                    <span>{t(k)}</span>
+                  </Link>
+                ))}
+              </nav>
+            ) : null;
+          })}
+          <div className="tree">
+            <small>{t("structure")}</small>
+            {manage
+              ? d.companies.map((c) => (
+                  <details
+                    key={c.companyId}
+                    open={c === company || d.companies.length === 1}
+                  >
+                    <summary>
+                      <Link
+                        aria-current={
+                          c === company && !unit ? "page" : undefined
+                        }
+                        to={"/app/dashboard/company/" + c.companyId}
+                      >
+                        <Building2 size={16} />
+                        {c.name}
+                      </Link>
+                    </summary>
+                    {d.units
+                      .filter((u) => u.companyId === c.companyId)
+                      .map((u) => (
+                        <details key={u.businessUnitId} open={u === unit}>
+                          <summary>
+                            <Link
+                              aria-current={
+                                u === unit && !branch ? "page" : undefined
+                              }
+                              to={"/app/dashboard/unit/" + u.businessUnitId}
+                            >
+                              <Network size={15} />
+                              {u.name}
+                            </Link>
+                          </summary>
+                          {d.branches
+                            .filter(
+                              (b) => b.businessUnitId === u.businessUnitId,
+                            )
+                            .map(branchLink)}
+                        </details>
+                      ))}
+                  </details>
+                ))
+              : d.branches.map(branchLink)}
+          </div>
+        </div>
+        <Link className="identity" to="/app/profile" title={t("profile")}>
+          <b>{a.name[0]}</b>
+          <span>
+            <bdi>{a.name}</bdi>
+            <small>{t(a.role)}</small>
+          </span>
+        </Link>
+      </aside>
+      <main>
+        <header>
+          <button
+            aria-label={t("menu")}
+            className="plain icon"
+            onClick={() =>
+              matchMedia("(max-width: 860px)").matches
+                ? open(!drawer)
+                : toggle(!collapsed)
+            }
+          >
+            <PanelLeft size={20} />
+          </button>
+          <Link className="overview" to="/app">
+            {t("home")}
+          </Link>
+          <nav>
+            <Language />
+            <button
+              className="plain"
+              onClick={async () => {
+                try {
+                  await api("auth/logout", {});
+                  localStorage.setItem("cbm.session", crypto.randomUUID());
+                  location.replace("/login");
+                } catch {
+                  setError(t("offline"));
+                }
+              }}
+            >
+              <LogOut size={16} />
+              {t("signOut")}
+            </button>
+          </nav>
+        </header>
+        {error && <Notice error={error} />}
+        {denied ? (
+          <Notice error={t("denied")} />
+        ) : (
+          <section
+            key={route.key}
+            className={page === "dashboard" ? "dashboard" : undefined}
+          >
+            <small>
+              {company ? (
+                <Link to={"/app/dashboard/company/" + company.companyId}>
+                  {company.name}
+                </Link>
+              ) : (
+                !branch && t("home")
+              )}
+              {unit && (
+                <>
+                  {" "}
+                  /{" "}
+                  <Link to={"/app/dashboard/unit/" + unit.businessUnitId}>
+                    {unit.name}
+                  </Link>
+                </>
+              )}
+              {branch && (
+                <>
+                  {unit ? " / " : ""}
+                  <bdi>{branch.name}</bdi>
+                </>
+              )}
+            </small>
+            <div className="title">
+              <h2>
+                {page === "dashboard" && a.role === "ACCOUNTANT"
+                  ? t("ACCOUNTANT") + " · "
+                  : ""}
+                {t(page)}
+              </h2>
+              {page === "dashboard" && (
+                <Link className="plain button" to={path("reports") + suffix}>
+                  {t("reports")}
+                  <ArrowUpRight size={16} />
+                </Link>
+              )}
+            </div>
+            {page === "profile" ? (
+              <article className="profile">
+                <dl>
+                  <dt>{t("name")}</dt>
+                  <dd>
+                    <bdi>{a.name}</bdi>
+                  </dd>
+                  <dt>{t("email")}</dt>
+                  <dd>
+                    <bdi dir="ltr">{a.email}</bdi>
+                  </dd>
+                  <dt>{t("role")}</dt>
+                  <dd>{t(a.role)}</dd>
+                  <dt>{t("scope")}</dt>
+                  <dd>
+                    {admin ? (
+                      t("allCompanies")
+                    ) : (
+                      <bdi>{company?.name ?? branch?.name ?? "—"}</bdi>
+                    )}
+                  </dd>
+                  <dt>{t("timezone")}</dt>
+                  <dd>
+                    <bdi dir="ltr">{d.zone}</bdi>
+                  </dd>
+                </dl>
+              </article>
+            ) : page === "users" || page === "audit" ? (
+              <Directory tree={d} account={a} audit={page === "audit"} />
+            ) : ["manage", "products", "source"].includes(page) ? (
+              <CompaniesPage
+                section={page}
+                tree={d}
+                admin={admin}
+                reload={reload}
+                initial={{ company, unit, branch }}
+              />
+            ) : page === "entry" ? (
+              <Entry tree={d} branches={visible} />
+            ) : page === "imports" ? (
+              <Imports reload={reload} tree={d} branches={visible} />
+            ) : (
+              <Reports
+                tree={d}
+                account={a}
+                page={page}
+                scope={scope}
+                id={id}
+                branches={visible}
+              />
             )}
-        </main>
-    );
+          </section>
+        )}
+      </main>
+    </div>
+  );
 }
 
 export default function App() {
-    const [account, setAccount] = useState<Account | null>(null);
-    const [checking, setChecking] = useState(true);
-    const [notice, setNotice] = useState("");
-
-    const endSession = useCallback((message = "") => {
-        setAccount(null);
-        setNotice(message);
-    }, []);
-
-    useEffect(() => {
-        const controller = new AbortController();
-
-        // عند تحديث الصفحة نتأكد هل جلسة الدخول ما زالت صالحة.
-        getAccount(controller.signal).then(current => {
-            if (!controller.signal.aborted) setAccount(current);
-        }).catch(error => {
-            if (!controller.signal.aborted &&
-                !(error instanceof ApiError && error.status === 401)) {
-                setNotice(errorText(error));
-            }
-        }).finally(() => {
-            if (!controller.signal.aborted) setChecking(false);
-        });
-
-        return () => controller.abort();
-    }, []);
-
-    if (checking) return <p className="shell">Oturum kontrol ediliyor…</p>;
-    if (!account) return <Login onSuccess={setAccount} notice={notice} />;
-
-    // بعد التأكد من الجلسة نختار الشاشة حسب الدور الذي أعاده الباك إند.
-    if (account.role === "ADMIN" || account.role === "COMPANY_MANAGER") {
-    return (
-        <CompaniesPage account={account} onSessionEnd={endSession} />
-    );
-    }
-
-    // حسابات الفروع تدخل إلى شاشة السجلات المالية.
-    return <Ledger account={account} onSessionEnd={endSession} />;
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Landing />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Login register />} />
+        <Route path="/app/:page?/:scope?/:id?" element={<Workspace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
 }

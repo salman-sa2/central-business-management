@@ -11,7 +11,7 @@ internal static class DemoAdminSeeder
 
     internal static async Task RunAsync(WebApplication app)
     {
-        // أمر إنشاء الحساب التجريبي متاح في بيئة التطوير.
+
         if (!app.Environment.IsDevelopment())
         {
             throw new InvalidOperationException(
@@ -26,7 +26,6 @@ internal static class DemoAdminSeeder
                 "Choose a demo admin password from 12 to 256 characters.");
         }
 
-        // نستخدم نفس خدمة تشفير كلمات المرور المستخدمة عند تسجيل الدخول.
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>();
@@ -40,7 +39,6 @@ internal static class DemoAdminSeeder
 
         var passwordHash = hasher.HashPassword(account, password);
 
-        // نأخذ معرّف دور الرئيس من جدول الأدوار. نطاق الرئيس يشمل كل الشركات.
         var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO public.users
                 (name, email, password_hash, "roleID", "companyID", "branchID", is_active)
@@ -57,7 +55,6 @@ internal static class DemoAdminSeeder
             return;
         }
 
-        // عند إعادة تشغيل الأمر، نتأكد أن البريد يعود لحساب رئيس نشط.
         var adminExists = await db.Users.AsNoTracking().AnyAsync(user =>
             user.Email == AdminEmail &&
             user.IsActive &&

@@ -4,3 +4,16 @@
 .vs/
 *.user
 *.suo
+
+.env
+.env.*
+*.pfx
+*.key
+**/TestResults/
+**/test-results/
+**/playwright-report/
+
+# Database backups belong outside the repository.
+*.dump
+*.dump.dpapi
+*.dump.dpapi.sha256

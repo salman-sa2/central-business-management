@@ -18,14 +18,14 @@ public sealed class AuthController(
     AppDbContext db,
     IPasswordHasher<AppUser> passwords) : ControllerBase
 {
-    [HttpPost("login")]
+    [HttpPost("login"), Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("entry")]
     public async Task<IActionResult> Login(
         LoginRequest request, CancellationToken cancellationToken)
     {
-        var email = request.Email.Trim();
+        var email = request.Email.Trim().ToLowerInvariant();
 
         var account = await db.Users.AsNoTracking().SingleOrDefaultAsync(
-            user => user.Email == email && user.IsActive, cancellationToken);
+            user => user.Email.ToLower() == email && user.IsActive, cancellationToken);
 
         if (account is null ||
             passwords.VerifyHashedPassword(account, account.PasswordHash, request.Password)
@@ -36,52 +36,35 @@ public sealed class AuthController(
 
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, account.UserId.ToString())
+            new Claim(ClaimTypes.NameIdentifier, account.UserId.ToString()), new Claim("revision", account.UpdatedAt.Ticks.ToString())
         };
 
         var scheme = CookieAuthenticationDefaults.AuthenticationScheme;
         var identity = new ClaimsIdentity(claims, scheme);
 
-        await HttpContext.SignInAsync(scheme, new ClaimsPrincipal(identity));
+        // Pasif şirket veya şube için oturum çerezi üretmeyiz.
+        var principal = new ClaimsPrincipal(identity);
+        var scope = HttpContext.RequestServices.GetRequiredService<CentralBusinessManagement.Security.Access>();
+        if (!await scope.Load(principal, cancellationToken)) return Unauthorized();
+        await HttpContext.SignInAsync(scheme, principal);
         return NoContent();
     }
 
     [Authorize]
     [HttpGet("me")]
-    public async Task<IActionResult> Me(CancellationToken cancellationToken)
+    public IActionResult Me([FromServices] CentralBusinessManagement.Security.Access access)
     {
-        if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
-        {
-            return Unauthorized();
-        }
-
-        var account = await db.Users
-            .AsNoTracking()
-            .Where(user => user.UserId == userId && user.IsActive)
-            .Select(user => new
-            {
-                user.UserId,
-                user.Name,
-                user.Email,
-                Role = user.Role!.Name,
-                user.CompanyId,
-                user.BranchId
-            })
-            .SingleOrDefaultAsync(cancellationToken);
-
-        if (account is null)
-        {
-            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            return Unauthorized();
-        }
-
-        return Ok(account);
+        var account = access.Actor;
+        return Ok(new { account.UserId, account.Name, account.Email, access.Role, account.CompanyId, account.BranchId });
     }
 
     [Authorize]
     [HttpPost("logout")]
     public async Task<IActionResult> Logout()
     {
+        // Çıkış, daha önce kopyalanmış oturumları da geçersiz kılar.
+        var id = long.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        await db.Users.Where(x => x.UserId == id).ExecuteUpdateAsync(x => x.SetProperty(u => u.UpdatedAt, DateTime.UtcNow), HttpContext.RequestAborted);
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return NoContent();
     }
