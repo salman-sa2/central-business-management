@@ -1,89 +1,82 @@
-<div dir="rtl">
+# CBM Projesinin Durumu
 
-# حالة مشروع <bdi dir="ltr">CBM</bdi>
+Son güncelleme: 23 Aralık 2026
 
-آخر تحديث: 23 ديسمبر 2026
+## Sunum öncesinde bekleyen konu: Mock REST API uyumluluğu
 
-## معلّق قبل العرض التقديمي: توافق <bdi dir="ltr">Mock REST API</bdi>
+Nova Electronics – İstanbul şubesinin satış, alış, gider ve iade uç noktaları, 5 ve 6 Nisan 2026 verileri için yerel ortamda başarıyla yanıt verdi. Ancak **Supabase’e bağlı arayüzden bu örnek sağlayıcıyla eşitleme yapılamıyor**. Örnek sağlayıcı yerel bir adreste HTTP üzerinden çalışıyor ve şube ile işlem türünü sorgu parametreleriyle belirliyor. [Bağlayıcı](backend/Services/Connector.cs) ise kaydedilen adresin genel bir alan adı kullanan, sorgu parametresi içermeyen bir HTTPS adresi olmasını gerektiriyor. Otomatik benzetim modu yalnızca izole yerel test ortamında kullanılabiliyor.
 
-استجابت مسارات المبيعات والمشتريات والمصروفات والمرتجعات لفرع <bdi dir="ltr">Nova Electronics – İstanbul</bdi> بنجاح محليًا لبيانات 5 و6 أبريل 2026. لكن **المزامنة من الواجهة المتصلة بـ <bdi dir="ltr">Supabase</bdi> غير متاحة مع هذا المحاكي**. فهو يعمل عبر <bdi dir="ltr">HTTP</bdi> على عنوان محلي ويستخدم معاملات استعلام لتحديد الفرع والنوع، بينما يتطلب [الموصّل](backend/Services/Connector.cs) عنوان <bdi dir="ltr">HTTPS</bdi> باسم نطاق عام دون معاملات استعلام في العنوان المحفوظ. وضع المحاكاة التلقائي مخصّص لبيئة الاختبار المحلية المعزولة.
+**Sunumdan önce yapılması gerekenler:** Her işlem türü için uyumlu uç noktalar hazırlayın veya eşitlemeyi izole ortamda gösterin. Ardından güvenlik kontrollerini devre dışı bırakmadan bağlantıyı ve ön izlemeyi kontrol edin, geçmiş satışların yeniden kaydedilmediğini doğrulayın.
 
-**المطلوب قبل العرض:** تجهيز نقاط اتصال متوافقة لكل نوع أو عرض المزامنة في البيئة المعزولة، ثم التحقق من الاتصال والمعاينة ومنع تكرار المبيعات التاريخية دون تعطيل ضوابط الأمان.
+## Manuel inceleme sonucu — beş düzeltme
 
-## نتيجة المراجعة اليدوية — الإصلاحات الخمسة
+- **REST API bağlantısı:** Sistem yöneticisi veya şirket yöneticisi mevcut kaynağı düzenleyebilir, işlem türlerini seçebilir ve her tür için bir HTTPS adresi belirleyebilir. Gizli bağlantı bilgileri sunucuda kalır. Kaynağın kimliği ve geçmişi korunur. [Yapılandırma adımları](USER_GUIDE.md#7-rest-api-ve-aktarım-geçmişi).
+- **Muhasebeci:** Yalnızca kendi şubesinde CSV / Excel dosyalarını içe aktarabilir, bağlantıyı test edebilir, eşitlemeyi başlatabilir ve aktarım geçmişini inceleyebilir. Kaynakları, ürün eşlemelerini veya kullanıcıları yönetemez. Başka bir kullanıcının kaydını iptal edemez. [Yetki tablosu](ROLES.md).
+- **Gösterge paneli:** Ana kartta artık kayıtlı net bakiye gösteriliyor. Tutarlar koyu renkte, para birimi koduyla aynı satırda yer alıyor. Hesaplamalar, filtreler, grafikler ve para birimlerini ayrı tutma yöntemi değişmedi.
+- **Oluşturma zamanı:** Görüntüleme saat diliminde oluşturma günü ile işlem günü aynıysa yalnızca saat, farklıysa tarih ve saat birlikte gösteriliyor. Veritabanında, dışa aktarılan dosyalarda ve denetim günlüğünde zaman damgaları eksiksiz korunuyor.
+- **Profil:** Ad, e-posta, rol, erişim kapsamı ve saat dilimi açık başlıklar altında gösteriliyor. Arapça için sağdan sola yazım yönü destekleniyor.
 
-- **اتصال <bdi dir="ltr">REST API</bdi>:** يمكن لمدير النظام أو الشركة تعديل المصدر القائم واختيار أنواع العمليات وعنوان <bdi dir="ltr">HTTPS</bdi> لكل نوع. تبقى أسرار الاتصال على الخادم وتُحفظ هوية المصدر وسجلّه. [خطوات الإعداد](USER_GUIDE.md#7-rest-api-ve-aktarım-geçmişi).
-- **المحاسب:** يستورد ملفات <bdi dir="ltr">CSV / Excel</bdi> ويختبر الاتصال ويشغّل المزامنة ويراجع سجل الاستيراد داخل فرعه فقط. لا يدير المصادر أو الربط بالمنتجات أو المستخدمين، ولا يمكنه إلغاء قيد شخص آخر. [جدول الصلاحيات](ROLES.md).
-- **لوحة المعلومات:** أصبح صافي الرصيد المسجّل البطاقة الرئيسية، وتظهر المبالغ باللون الداكن مع رمز العملة في سطر واحد. لم تتغيّر الحسابات أو الفلاتر أو الرسوم أو طريقة فصل العملات.
-- **وقت الإنشاء:** عند تطابق يوم الإنشاء مع يوم العملية بحسب المنطقة الزمنية للعرض، يظهر الوقت فقط. عند اختلافهما يظهر التاريخ والوقت. بقيت الطوابع الزمنية كاملة في قاعدة البيانات والتصدير وسجل التدقيق.
-- **الملف الشخصي:** تظهر بيانات الاسم والبريد الإلكتروني والدور ونطاق الوصول والمنطقة الزمنية بعناوين واضحة، مع دعم اتجاه العربية.
+**Doğrulama:** Derleme ve arayüz denetimi başarıyla tamamlandı. 53 sunucu testi, 16 API testi ve 6 tarayıcı testi geçti. Benzetimin kapalı olduğu geçici bir kopyada, test edilen kaynağın bağlantısı düzenlendikten sonra sekiz kaydın ve kaynak toplamlarının önceki değerlerle aynı kaldığı doğrulandı. Eşitleme ve yinelenen kayıtların önlenmesi, izole bir yerel sağlayıcıyla sınandı. Yeniden başlatmanın ardından 24 HTTP kontrolü geçti. [Test sonuçları](TEST_REPORT.md).
 
-**التحقق:** نجح البناء وفحص الواجهة، ونجح 53 اختبارًا للخادم و16 لاختبار <bdi dir="ltr">API</bdi> و6 للمتصفح. في نسخة مؤقتة بلا محاكاة تطابقت السجلات الثمانية ومجاميع المصدر المختبَر بعد تعديل اتصاله. اختُبرت المزامنة ومنع التكرار بمزوّد محلي معزول. نجح 24 فحصًا عبر <bdi dir="ltr">HTTP</bdi> بعد إعادة التشغيل. [نتائج الاختبارات](TEST_REPORT.md).
+**Çalışma ortamı:** [Arayüz](http://localhost:5174/) ve [sunucu](http://localhost:5201/openapi/v1.json) Supabase ile çalışıyor. Bu turda ana veritabanının şeması veya verileri değiştirilmedi. Salt okunur incelemede iki REST API kaynağı için de gerçek bir adres tanımlanmadığı ve muhasebecinin şubesinde etkin bir aktarım kaynağı bulunmadığı görüldü. Bir yönetici hesabıyla sağlayıcı adreslerinin girilmesi ve şubeye uygun kaynağın etkinleştirilmesi gerekiyor. Gerçek bir ticari sağlayıcı test edilmedi.
 
-**التشغيل:** [الواجهة](http://localhost:5174/) و[الخادم](http://localhost:5201/openapi/v1.json) يعملان مع <bdi dir="ltr">Supabase</bdi>. لم يُعدَّل مخطط القاعدة الأساسية أو بياناتها في هذه الجولة. أظهر فحص للقراءة فقط أن مصدري <bdi dir="ltr">REST API</bdi> بلا عناوين فعلية، وأن فرع المحاسب لا يملك مصدر استيراد نشطًا. يلزم إدخال عناوين المزوّد وتفعيل المصدر المناسب للفرع من حساب مدير. لم يُختبر مزوّد تجاري فعلي.
+## Önceki veritabanı geçişinin durumu — 22 Aralık 2026
 
-## حالة الترحيل السابقة — 22 ديسمبر 2026
+[015 geçişi](database/migrations/015_reporting_and_audit.sql) açık onayla ana Supabase veritabanına uygulandı. İşlem 22 Aralık 2026’da Riyad saatiyle 03:02:44’te kesinleştirildi. **Geçişi yeniden çalıştırmayın ve örnek verileri yüklemeyin.**
 
-طُبّق [الترحيل 015](database/migrations/015_reporting_and_audit.sql) على قاعدة <bdi dir="ltr">Supabase</bdi> الأساسية بموافقة صريحة، وثُبّت في 22 ديسمبر 2026 الساعة <bdi dir="ltr">03:02:44</bdi> بتوقيت الرياض. **لا تُعد تشغيل الترحيل أو تحميل بيانات العرض.**
+- Mevcut hesabınızla [uygulamayı açın](http://localhost:5174/). [Sunucu](http://localhost:5201/openapi/v1.json) aynı bilgisayarda çalışıyor. Değişiklikler ana veritabanına kaydediliyor. Bu, yerel bir inceleme ortamıdır; herkese açık bir site değildir.
+- İşlem kesinleştirilmeden önce ve sonra, ayrıca bağımsız bir bağlantı üzerinden, 77 satırın özgün sütunlarından hesaplanan özetin ve 11 sıra değerinin aynı kaldığını doğruladık. 8 finansal hareket, 5 satış ve 17 aktarım kaydı değişmedi. Rapor sorgusu iptal edilmemiş 12 hareket, 5.401,50 TRY satış ve 4.801,80 TRY kayıtlı net bakiye döndürdü.
+- 12 tablonun tamamında satır düzeyinde güvenlik (RLS) etkinleştirildi. 61 kısıtın ve 32 indeksin geçerli olduğunu, tarayıcı rollerinin tablolara ve sıralara erişemediğini doğruladık. Denetim günlüğü başlangıçta boştu. Geçmiş satışlar kanıt olmadan herhangi bir kullanıcıya bağlanmadı.
+- Geçişten önce ve sonra birer şifreli yedek depo dışında saklandı. Her yedek ayrı bir geçici ortama geri yüklendi. Yedekler platform hizmetlerinin tamamını değil, uygulama şemasını kapsıyor. Geri yükleme için aynı Windows kullanıcı profilinin anahtarları gerekiyor. [Geri yükleme adımları](DATABASE.md). Platform panelinde belirli bir zamana geri yükleme özelliğinin kullanılabilirliği doğrulanamadı.
+- Derleme ve arayüz denetimi başarıyla tamamlandı. İzole bir veritabanında 45 sunucu testi, 15 API testi ve 5 tarayıcı testi geçti; 22 işlem beklendiği gibi reddedildi. Geçişten sonra sunucu ve arayüz üzerinde yapılan 15 doğrudan kontrol de geçti. Üç dili ve Arapçanın sağdan sola görüntülendiğini doğruladık. Başarılı oturum açma, roller ve yazma işlemleri yalnızca izole ortamda sınandı. Mevcut hesapların giriş bilgilerini değiştirmedik. [Test sonuçları](TEST_REPORT.md).
+- Ek bir bulut projesi veya kalıcı bir yerel veritabanı oluşturmadık. Başlangıç verisi betiklerini çalıştırmadık ve geçmiş kayıtları silmedik. Değişiklikler Git geçmişine kaydedilmedi ve GitHub’a gönderilmedi.
 
-- [افتح التطبيق](http://localhost:5174/) بحسابك الحالي. يعمل [الخادم](http://localhost:5201/openapi/v1.json) على الجهاز نفسه، وتُحفَظ التغييرات في القاعدة الأساسية. هذه بيئة مراجعة محلية وليست موقعًا عامًا.
-- تحقّقنا قبل التثبيت وبعده ومن اتصال مستقل من تطابق بصمة الأعمدة الأصلية للصفوف الـ77 وقيم التسلسلات الـ11. بقيت الحركات المالية الثماني والمبيعات الخمس وسجلات الاستيراد الـ17 دون تغيير. أظهر استعلام التقارير 12 حركة غير ملغاة، ومبيعات قدرها <bdi dir="ltr">5,401.50 TRY</bdi> ورصيدًا مسجلًا قدره <bdi dir="ltr">4,801.80 TRY</bdi>.
-- فُعّلت حماية الصفوف على الجداول الـ12، وتحقّقنا من سلامة 61 قيدًا و32 فهرسًا ومنع وصول أدوار المتصفح إلى الجداول والتسلسلات. بدأ سجل التدقيق فارغًا ولم تُنسب المبيعات السابقة إلى مستخدمين دون دليل.
-- حُفظت نسختان مشفّرتان خارج المستودع قبل الترحيل وبعده. استُعيدت كل نسخة في بيئة مؤقتة منفصلة. تشملان مخطط التطبيق لا خدمات المنصة كاملة، وتتطلبان مفاتيح ملف مستخدم ويندوز نفسه. [إجراءات الاستعادة](DATABASE.md). لم يتسنّ التحقق من الاسترداد الزمني في لوحة المنصة.
-- نجح البناء وفحص الواجهة، ومرّت 45 حالة لاختبارات الخادم و15 للواجهات البرمجية و5 للمتصفح و22 حالة رفض متوقعة في قاعدة معزولة. نجح 15 فحصًا مباشرًا للخادم والواجهة بعد الترحيل، وتحقّقنا من اللغات الثلاث واتجاه العربية. اختُبر الدخول الناجح والأدوار والكتابة في البيئة المعزولة فقط، ولم نغيّر بيانات دخول الحسابات الأصلية. [نتائج الاختبارات](TEST_REPORT.md).
-- لم ننشئ مشروعًا سحابيًا إضافيًا أو قاعدة محلية دائمة، ولم نشغّل بذور البيانات أو نحذف سجلات تاريخية. لم تُثبَّت تغييرات في سجل <bdi dir="ltr">Git</bdi> ولم تُرفع إلى <bdi dir="ltr">GitHub</bdi>.
+## Uygulama planı ve ilerleme kaydı
 
-## خطة التنفيذ وسجل التقدم
+1. **İnceleme (tamamlandı):** Kaynak kod, belgeler, testler ve Git durumu incelendi. Önceki turdaki kaynak kodun bir kopyası yerel Git çalışma alanında saklandı. Kullanıcının ek test dosyasına dokunulmadı. İlk derleme, 22 test ve arayüz denetimi başarıyla tamamlandı. Şifreli, salt okunur bağlantıyla yapılan katalog incelemesinde `012–014` geçişlerinin etkilerinin mevcut olduğu ve 11 tabloda RLS’nin etkin olduğu görüldü. İki tarayıcı rolüne doğrudan verilmiş bir izin görünmüyordu. Bu geçişleri yeniden uygulamayın.
+2. **Veri ve güvenlik:** Özgün para birimini, işlemi yapan kullanıcıyı ve denetim günlüğünü saklamak için ek geçiş. Para birimi dönüştürmeden ayrı toplamlar hesaplama. Kullanıcı dizinine erişimi role göre yetkilendirme.
+3. **Entegrasyon ve raporlama:** Her kaynak için bağlayıcının desteklediği işlemleri tanımlama, şubelere özel örnek veriler hazırlama, doğrulamayı sıkılaştırma ve sorgu, rapor ve dışa aktarma işlemlerini ortak bir yapıda birleştirme.
+4. **Arayüz:** Sabit menü çubuğu, açıkça belirtilen erişim kapsamı, kullanıcı ve denetim sayfaları. Gösterge panellerini, işlem ve yönetim ekranlarını ve yazdırma düzenini yeniden tasarlama.
+5. **Doğrulama:** İzole yerel ortamda çalıştırma, regresyon testleri, her dil için gerçek ekran görüntüleri ve Türkçe kılavuzlar.
 
-1. **المراجعة (تمت):** فحص المصدر والوثائق والاختبارات وحالة Git. حُفظت نسخة من مصدر الجولة السابقة داخل مساحة Git المحلية. لم ألمس ملف الاختبار الإضافي للمستخدم. نجح البناء الأساسي و22 اختبارًا وفحص الواجهة. كشف فحص الكتالوج عبر اتصال مشفّر للقراءة فقط أن آثار الترحيلات <bdi dir="ltr"><code>012–014</code></bdi> موجودة حاليًا وRLS مفعّل على 11 جدولًا، ولا منح مباشرة ظاهرة لدوري المتصفح. لا تُعد تطبيقها.
-2. **البيانات والأمان:** ترحيل إضافي لحفظ العملة الأصلية ومنفّذ العملية وسجل التدقيق. فصل المجاميع دون تحويل. تفويض الدليل حسب الدور.
-3. **التكامل والتقارير:** قدرات موصل لكل مصدر، بيانات عرض مستقلة للفروع، تحقق أدق، استعلامات وتقارير وتصدير موحد.
-4. **الواجهة:** شريط ثابت، نطاق صريح، صفحات المستخدمين والتدقيق، إعادة تصميم اللوحات والعمليات والإدارة والطباعة.
-5. **التحقق:** تشغيل محلي معزول، اختبارات الانحدار، لقطات حقيقية لكل لغة، وأدلة تركية.
+Aşağıda önceki aşamalar sırasıyla belgelenmiştir. Başlangıçta yalnızca yerel çalışma için izin verilmişti. Yukarıda açıklanan uygulama için daha sonra ayrıca onay alındı.
 
-يوثّق ما يلي المراحل السابقة بالترتيب. اقتصر الإذن في البداية على العمل المحلي، ثم صدرت موافقة منفصلة على التنفيذ الموضّح أعلاه.
+### İkinci ve üçüncü aşamalar — sunucu mantığı
 
+Yerel `015_reporting_and_audit.sql` geçişi eklendi. Para birimlerinin ayrı tutulması ve hareketlerin işlemi yapan kullanıcılarla ilişkilendirilmesi sağlandı. Denetim günlüğü `Data/Auditing.cs` içinde, kullanıcı dizini yetkileri ise `AccountsController` içinde düzenlendi. Satışlar aktarım günlüğüne bağlandı. Raporlar, dışa aktarma işlemleri ve dört işlem türünü destekleyen bağlayıcı güncellendi. Çözüm uyarısız derlendi ve 22 test geçti. Sonraki adım: Önce geçişi izole bir veritabanında denemek, ardından arayüz üzerinde çalışmak. Bu aşamada Supabase’de değişiklik yapılmadı.
 
-### المرحلتان الثانية والثالثة — منطق الخادم
+### Dördüncü ve beşinci aşamalar — arayüz ve gezinme
 
-أُضيف الترحيل المحلي <bdi dir="ltr"><code>015_reporting_and_audit.sql</code></bdi>، وضبط العملات المنفصلة ونسب الحركات إلى منفّذيها وسجل التدقيق في <bdi dir="ltr"><code>Data/Auditing.cs</code></bdi>، وصلاحيات الدليل في <bdi dir="ltr"><code>AccountsController</code></bdi> وربط المبيعات بسجل الاستيراد. عُدّلت التقارير والتصدير وموصل الأنواع الأربعة. نجح بناء الحل دون تحذيرات ونجح 22 اختبارًا. التالي: تجربة الترحيل على قاعدة معزولة ثم الواجهة. لا تغيير على Supabase.
+`App.tsx`, stil dosyaları ve `ui.tsx` yeniden tasarlandı. Kullanıcı dizini ve denetim günlüğü için `Directory.tsx` eklendi. Menü görünür kalıyor ve genel bağlantılar varsayılan kapsamı açıyor. Kuruluş ağacı isteği artık sayfa geçişlerine değil, yapılan değişikliklere bağlı. Okuma istekleri iptal edilebiliyor. `Reports.tsx` dosyasına para birimi, zaman, işlemi yapan kullanıcı, filtreleme ve yazdırma desteği eklendi. Yönetim ve işlem ekranları iyileştirildi. Yerel ortamda sıfırdan veritabanı geçişi başarıyla tamamlandı. 10 API testi ve 4 Chrome testi geçti. Derleme ve denetim başarılı oldu. Sonraki adım: Test kapsamını genişletmek, farklı dillerdeki ekran görüntülerini ve yazdırma görünümünü incelemek, ardından kılavuzları hazırlamak.
 
-### المرحلتان الرابعة والخامسة — الواجهة والتنقل
+### Altıncı ve yedinci aşamalar — entegrasyon ve Arapça yerelleştirme
 
-أُعيد تصميم <bdi dir="ltr"><code>App.tsx</code></bdi> وملفات الأنماط و<bdi dir="ltr"><code>ui.tsx</code></bdi>، وأُضيفت <bdi dir="ltr"><code>Directory.tsx</code></bdi> للدليل والتدقيق. تحافظ القائمة على ظهورها وتفتح الروابط العامة النطاق الافتراضي. طلب الشجرة مرتبط بالتعديلات لا بالصفحة، وطلبات القراءة قابلة للإلغاء. أُضيفت العملات والوقت والفاعل والتصفية والطباعة إلى <bdi dir="ltr"><code>Reports.tsx</code></bdi>، وتحسنت الإدارة والعمليات. نجح الترحيل محليًا من البداية، ونجحت اختبارات API العشرة واختبارات Chrome الأربعة والبناء والفحص. التالي: توسيع التغطية، مراجعة لقطات اللغات والطباعة ثم الأدلة.
+- Toplu aktarım onayı artık tek bir işlemde gerçekleşiyor: Satırların ya tamamı kaydediliyor ya da hiçbiri kaydedilmiyor. Hata durumunda, varsa satır numarası ve ilgili referans belirtiliyor. Yerel hizmet farklı şubeler için dört işlem türünü de destekliyor. Üretim ortamında desteklenen işlemler sunucudan yapılandırılıyor. Bağlantı sırasında sağlayıcı adreslerinin denetlenmesi ve ürün eşlemelerinin geçmiş satışları değiştirmeden sonraki işlemler için düzenlenmesi sağlandı.
+- Aynı veritabanı okuma görünümü içinde sayfa ayrıntıları ile SQL özetleri ayrı sorgulara ayrıldı. Dışa aktarma ve yazdırma sınırı 10.000 satırdır. Excel dosyasında sayılar ve tarihler kendi hücre türleriyle saklanıyor. Ekrandaki tarih gösterimi, dil değiştirme ve sayfa yönü düzenlendi.
+- Örnek sağlayıcı hizmeti yürütülebilir dosyayı kilitlediği için bir derleme denemesi başarısız oldu. Yerel süreç durdurulduktan sonra derleme uyarısız tamamlandı. Yeni bir yerel veritabanında 42 sunucu testi ve 13 API testi geçti. Rapor tablosunun sıralaması değiştirilmeden önce 5 tarayıcı testi geçti. Sonraki adım: Ekran görüntülerini yeniden almak, son tarayıcı kontrolünü yapmak ve kılavuzları tamamlamak.
 
-### المرحلتان السادسة والسابعة — التكامل والتعريب
+### Sekizinci aşama — doğrulama ve yerel teslim
 
-- أصبح تأكيد الدفعة ذريًا مع تحديد السطر والمرجع للخطأ إن توفرا. تدعم الخدمة المحلية الأنواع الأربعة لفروع مختلفة، وتُضبط قدرات الإنتاج من الخادم. أضيف فحص عناوين المزوّد عند الاتصال، وتعديل ربط المنتج للمستقبل دون تغيير مبيعاته الماضية.
-- فُصلت تفاصيل الصفحات عن ملخصات SQL في لقطة قراءة واحدة. حدّ التصدير والطباعة 10,000 صف، وملف Excel يحفظ الأرقام والتواريخ كخلايا أصلية. عُدّل عرض التاريخ على الشاشة وتبديل اللغة واتجاه الصفحة.
-- تعطل بناء مؤقت بسبب قفل خدمة المحاكاة للملف التنفيذي؛ بعد إيقاف العملية المحلية نجح البناء بلا تحذيرات، ونجح 42 اختبارًا للخادم و13 لاختبار API على قاعدة محلية جديدة. اجتازت 5 اختبارات للمتصفح قبل تعديل ترتيب جدول التقارير. التالي إعادة التقاط الصور وفحص المتصفح النهائي وإكمال الأدلة.
+- Çözüm hatasız ve uyarısız derlendi. 42 `.NET` testi, 14 `API` senaryosu ve 5 `Chrome` senaryosu geçti. Başarısız veya atlanan test olmadı. Arayüz derlemesi ile `Oxlint` ve `Prettier` denetimleri başarıyla tamamlandı. Ekran görüntüleri alındıktan sonra yeniden derleme yapıldı.
+- Şubelerin birbirinden bağımsız çalışması, kullanıcı ataması, denetim ve geçmişi koruyarak devre dışı bırakma işlemleri sınandı. 27 hareketlik örnekte ikinci sayfada 2 hareket gösterildiği, dışa aktarma ve yazdırma çıktılarının ise 27 hareketin tamamını içerdiği doğrulandı. Sınanan gezinme dizisinde kuruluş ağacı için ek istek yapılmadı. Üretim ortamındaki hız ölçülmedi.
+- [Ön izleme klasörüne](frontend/public/screens) sekiz gerçek ekran görüntüsü kaydedildi. Arapça arayüz, genel arayüz ve yazdırma görünümü incelendi. 27 hareketin yazdırma düzeninden yerel ortamda örnek bir `PDF` dosyası oluşturuldu. Düzenleme sırasında takvim biçimi tarayıcı ayarlarına göre değişebilir.
+- [Proje belgeleri](README.md), [kullanıcı kılavuzu](USER_GUIDE.md), [kurulum](INSTALLATION.md), [teknik dokümantasyon](TECHNICAL.md), [veritabanı](DATABASE.md), [yetkiler](ROLES.md) ve [test sonuçları](TEST_REPORT.md) Türkçe olarak güncellendi. Üniversite için hazırlanan proje tanımının içeriği korunarak yazı yönü düzenlendi. Özgün çizim, yeni geçiş sonrası şemayı göstermiyor.
+- Başlıca değişiklikler: [sunucu](backend/Controllers), [hizmetler](backend/Services), [veri modelleri](backend/Models), [denetim](backend/Data/Auditing.cs), [örnek sağlayıcı](mock/Program.cs), [arayüz kaynak kodu](frontend/src), [tarayıcı ve API testleri](frontend/e2e) ve [sunucu testleri](tests).
+- 16 yerel belge, `markdown-it` kullanılarak düzenleyicinin ön izleme stilleriyle ve `GFM` benzetimiyle görüntülendi. Metin yönü, bağlantılar ve tablolar kontrol edildi. Bu benzetim, düzenleyicinin içinde veya belgelerin barındırıldığı sitede doğrudan ön izleme yapıldığı anlamına gelmiyor.
+- Yeni geçiş uygulanmadan önce gider ve satış kayıtları eklenmiş yerel bir veritabanında [yükseltme denemesi](scripts/Test-Upgrade.ps1) de başarılı oldu. Geçmiş tutarlar ve zaman bilgileri değişmedi. Kayıtların para birimi Türk lirası olarak korundu. Eski satışlara kanıtsız kullanıcı ataması yapılmadı.
 
-### المرحلة الثامنة — التحقق والتسليم المحلي
+### Dokuzuncu aşama — geçiş hazırlığı ve geri yüklemenin doğrulanması
 
-- اكتمل بناء الحل دون أخطاء أو تحذيرات، ونجح 42 اختبارًا من اختبارات <bdi dir="ltr"><code>.NET</code></bdi>، و14 سيناريو <bdi dir="ltr"><code>API</code></bdi> و5 سيناريوهات <bdi dir="ltr"><code>Chrome</code></bdi>، دون فشل أو تخطٍّ. نجح بناء الواجهة وفحص <bdi dir="ltr"><code>Oxlint</code></bdi> و<bdi dir="ltr"><code>Prettier</code></bdi>. أُعيد البناء بعد التقاط الصور.
-- اختُبرت الفروع المستقلة وتعيين المستخدم والتدقيق والتعطيل مع حفظ التاريخ. أثبتت عينة من 27 حركة أن الصفحة الثانية تعرض حركتين وأن التصدير والطباعة يشملان 27. لا طلبات إضافية للشجرة أثناء سلسلة التنقل المختبرة. لا قياس لسرعة الإنتاج.
-- حُفظت ثماني صور حقيقية في [مجلد المعاينات](frontend/public/screens). روجعت واجهة عربية وواجهة عامة ونسخة الطباعة، وأُنشئ ملف <bdi dir="ltr"><code>PDF</code></bdi> تجريبي محليًا من تخطيط طباعة 27 حركة. تغيّر صيغة التقويم أثناء التحرير قد يتبع إعدادات المتصفح.
-- تحدّثت [وثائق المشروع](README.md) و[دليل المستخدم](USER_GUIDE.md) و[التثبيت](INSTALLATION.md) و[الشرح التقني](TECHNICAL.md) و[قاعدة البيانات](DATABASE.md) و[الصلاحيات](ROLES.md) و[نتائج الاختبار](TEST_REPORT.md) بالتركية. حُفظ مضمون الوصف الجامعي مع ضبط الاتجاه؛ الرسم الأصلي ليس مخطط الترحيل الجديد.
-- أهم التغييرات: [الخادم](backend/Controllers) و[الخدمات](backend/Services) و[نماذج البيانات](backend/Models) و[التدقيق](backend/Data/Auditing.cs) و[المحاكي](mock/Program.cs) و[مصدر الواجهة](frontend/src) و[اختبارات المتصفح والواجهات](frontend/e2e) و[اختبارات الخادم](tests).
+**Hazırlık aşamasında:** Proje sahibi, geçmiş hareketlerin Türk lirası cinsinden örnek veriler olduğunu ve şirketlerle iş birimlerinin başlangıçta etkin olacağını doğruladı. Şubelerin durumunu değiştirmedik.
 
-- قُرئ 16 مستندًا محليًا باستخدام <bdi dir="ltr"><code>markdown-it</code></bdi> مع أنماط معاينة المحرر، وبمحاكاة <bdi dir="ltr"><code>GFM</code></bdi>. فُحص اتجاه النص والروابط والجداول. لا تمثل المحاكاة معاينة مباشرة داخل المحرر أو على موقع الاستضافة.
+- [015 geçişi](database/migrations/015_reporting_and_audit.sql) yerel ortamda güncellendi. Geçiş, denetim tablosu, bu tablonun sırası ve tetikleyici işlevleri üzerindeki izinleri kısıtlıyor. Tarayıcı rollerinin sıra izinlerini yalnızca uygulamaya ait sıralardan kaldırıyor. `service_role` rolü, mevcut 11 sıra üzerindeki kullanım iznini koruyor ancak sıra değerlerini doğrudan okuyamıyor veya yeniden ayarlayamıyor.
+- Şube, kaynak ve aktarımın birbiriyle uyumlu olmasını sağlayan bileşik kısıtlar eklendi. Kullanıcı ve denetim kaydının şubenin bağlı olduğu şirketle eşleşmesi için kontroller getirildi. Geçiş, ilişkili kaydın başka bir şirkete taşınmasını engelliyor. Bu aşamada ana veritabanındaki izinler henüz değiştirilmemişti.
+- [Örnek sağlayıcı](backend/Services/Connector.cs) yalnızca geliştirme modunda ve belirlenen yerel test veritabanıyla çalışıyor. [Aktarım hizmeti](backend/Services/Integration.cs), aynı kaynaktaki iki eski satışın yeni kimliklerle tekrar aktarılmasını hem ön izlemede hem de onay aşamasında reddediyor. Geçmiş kayıtlar değiştirilmiyor ve satışlara kanıtsız kullanıcı ataması yapılmıyor.
+- Uygulama şemasının [şifreli yedeği](scripts/Backup-Supabase.ps1) depo dışında alındı. PostgreSQL 17.12 kullanılarak yedeğin bütünlüğü ve iki izole hedefe geri yüklenebildiği [başarıyla doğrulandı](scripts/Test-SupabaseBackup.ps1). Yedek, aynı Windows kullanıcı profilinin anahtarlarına bağlıdır ve platform hizmetlerinin tamamını kapsamaz. Ek bir proje oluşturulmadı ve ücretli hizmet kullanılmadı.
+- 77 satırın [özgün sütunlarından hesaplanan özet](database/checks/015_snapshot.sql) ve 11 sıra değeri kaynakta, geri yüklenen kopyada ve deneme amaçlı yükseltme sonrasında aynı kaldı. 8 finansal hareket, 5 satış ve 17 aktarım kaydı korundu. Hem açıkça verilen geri alma komutu hem de işlem kesinleştirilmeden önce kasıtlı olarak oluşturulan hata sonrasındaki geri alma başarılı oldu. Geçişin ikinci kez uygulanması reddedildi.
+- Derleme uyarısız tamamlandı. 45 sunucu testi, 15 API testi ve 5 tarayıcı testi geçti. [Veritabanı testlerinde](tests/015_restore_checks.sql) izin verilmeyen 22 işlem reddedildi. Arayüz ve bağımlılık kontrolleri başarıyla tamamlandı. [Test ayrıntıları](TEST_REPORT.md).
+- Test için onaylanan geçiş dosyasının `SHA-256` özeti: `17D94B61860BDAEF88F2F40BDF1230E8DAE670672DF7A5660C195F3161883901`.
 
-- نجحت أيضًا [تجربة الترقية](scripts/Test-Upgrade.ps1) على قاعدة محلية أُضيفت إليها مصروفات ومبيعات قبل تطبيق الترحيل الجديد. بقيت المبالغ والأوقات التاريخية كما هي، واحتفظت بعملة الليرة دون اختلاق منفّذ للمبيعات القديمة.
+### İncelemenin sınırları
 
-### المرحلة التاسعة — تجهيز الترحيل والتحقق من الاستعادة
-
-**في مرحلة التجهيز:** أكّد صاحب المشروع أن الحركات القديمة بيانات عرض بالليرة التركية، وأن الشركات ووحدات الأعمال تبدأ نشطة. لم نغيّر حالة الفروع.
-
-- عُدّل [الترحيل 015](database/migrations/015_reporting_and_audit.sql) محليًا. يقيد أذونات جدول التدقيق وتسلسله ودوال المشغلات، ويسحب أذونات المتصفح من تسلسلات التطبيق فقط. يبقى لدور <bdi dir="ltr"><code>service_role</code></bdi> إذن الاستخدام السابق على التسلسلات الأحد عشر دون قراءة قيمها مباشرة أو إعادة ضبطها.
-- أُضيفت قيود مركبة لتطابق الفرع والمصدر والاستيراد، وفحوص لارتباط المستخدم وسجل التدقيق بشركة الفرع. يمنع الترحيل نقل السجل المرتبط إلى شركة أخرى. لم تتغير أي صلاحية في القاعدة الأساسية بعد.
-- لا يعمل [المحاكي](backend/Services/Connector.cs) إلا في وضع التطوير مع قاعدة الاختبار المحلية المحددة. يرفض [الاستيراد](backend/Services/Integration.cs) تكرار المبيعتين القديمتين بالمعرّفين الجديدين للمصدر نفسه في المعاينة والتأكيد، دون إعادة كتابة التاريخ أو اختلاق منفّذ.
-- أُخذت [نسخة مشفرة](scripts/Backup-Supabase.ps1) من مخطط التطبيق خارج المستودع. [نجح التحقق](scripts/Test-SupabaseBackup.ps1) من سلامتها واستعادتها في هدفين معزولين باستخدام <bdi dir="ltr">PostgreSQL 17.12</bdi>. تعتمد على مفاتيح ملف مستخدم ويندوز نفسه؛ ليست نسخة كاملة من خدمات المنصة. لم يُنشأ مشروع إضافي ولم تُستخدم خدمة مدفوعة.
-- تطابقت [بصمة الأعمدة الأصلية](database/checks/015_snapshot.sql) للصفوف السبعة والسبعين وقيم التسلسلات الأحد عشر بين المصدر والنسخة المستعادة وبعد الترقية التجريبية. بقيت ثماني حركات مالية وخمس مبيعات وسبعة عشر سجل استيراد. نجح التراجع الصريح والتراجع بعد خطأ متعمّد قبل الإقرار، ورُفض التكرار.
-- نجح البناء دون تحذيرات، واجتازت الاختبارات الخمسة والأربعون للخادم والخمسة عشر للواجهات البرمجية والخمسة للمتصفح. رفضت [اختبارات قاعدة البيانات](tests/015_restore_checks.sql) اثنتين وعشرين عملية غير مسموحة. نجحت فحوص الواجهة والتبعيات. [تفاصيل الاختبارات](TEST_REPORT.md).
-- بصمة ملف الترحيل المعتمد للاختبار <bdi dir="ltr"><code>SHA-256</code></bdi>: <bdi dir="ltr"><code>17D94B61860BDAEF88F2F40BDF1230E8DAE670672DF7A5660C195F3161883901</code></bdi>.
-
-### حدود المراجعة
-
-لم تُختبر خدمة تجارية خارجية فعلية أو الطباعة الورقية. لا مزامنة مجدولة ولا تحويل عملات. لا توجد قائمة دائمة للدعوات المعلّقة. تُحمّل كتالوجات الإدارة ضمن نطاق المستخدم. راجع [خطوات التشغيل](INSTALLATION.md) عند الحاجة لإعادة تشغيل الخادم والواجهة فقط.
-
-</div>
+Gerçek bir harici ticari hizmet ve fiziksel yazıcıyla baskı test edilmedi. Zamanlanmış eşitleme ve para birimi dönüştürme özelliği yoktur. Bekleyen davetler için kalıcı bir liste bulunmuyor. Yönetim katalogları kullanıcının erişim kapsamına göre yükleniyor. Yalnızca sunucuyu ve arayüzü yeniden başlatmanız gerekirse [çalıştırma adımlarına](INSTALLATION.md) bakın.
